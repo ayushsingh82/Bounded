@@ -432,3 +432,75 @@ test fail_signed_by_owner_not_agent_as_agent_spend() fail {
   let tx = Transaction { ..spend_tx(1 * ada), extra_signatories: [owner_key] }
   expect True = run(base_datum(), to_alice(1 * ada), tx)
 }
+
+test fail_after_expiry() fail {
+  let d = VaultDatum { ..base_datum(), expiry: day5 * day_ms + 300_000 }
+  expect True = run(d, to_alice(1 * ada), spend_tx(1 * ada))
+}
+
+test fail_unbounded_validity_range() fail {
+  let tx = Transaction { ..spend_tx(1 * ada), validity_range: interval.everything }
+  expect True = run(base_datum(), to_alice(1 * ada), tx)
+}
+
+test fail_when_protocol_paused() fail {
+  let tx =
+    Transaction {
+      ..spend_tx(1 * ada),
+      reference_inputs: [mock_settings_input(True)],
+    }
+  expect True = run(base_datum(), to_alice(1 * ada), tx)
+}
+
+test fail_without_settings_reference() fail {
+  let tx = Transaction { ..spend_tx(1 * ada), reference_inputs: [] }
+  expect True = run(base_datum(), to_alice(1 * ada), tx)
+}
+
+test fail_continuing_output_changes_cap() fail {
+  let d = base_datum()
+  let tx =
+    Transaction {
+      ..spend_tx(1 * ada),
+      outputs: [
+        vault_output(
+          VaultDatum { ..d, spent: 1 * ada, daily_cap: 1_000 * ada },
+          99 * ada,
+        ),
+        pay_output(alice(), 1 * ada),
+      ],
+    }
+  expect True = run(d, to_alice(1 * ada), tx)
+}
+
+test fail_continuing_output_changes_agent() fail {
+  let d = base_datum()
+  let tx =
+    Transaction {
+      ..spend_tx(1 * ada),
+      outputs: [
+        vault_output(
+          VaultDatum { ..d, spent: 1 * ada, agent: owner_key },
+          99 * ada,
+        ),
+        pay_output(alice(), 1 * ada),
+      ],
+    }
+  expect True = run(d, to_alice(1 * ada), tx)
+}
+
+test fail_continuing_output_changes_allowlist() fail {
+  let d = base_datum()
+  let tx =
+    Transaction {
+      ..spend_tx(1 * ada),
+      outputs: [
+        vault_output(
+          VaultDatum { ..d, spent: 1 * ada, allowlist_root: #"00" },
+          99 * ada,
+        ),
+        pay_output(alice(), 1 * ada),
+      ],
+    }
+  expect True = run(d, to_alice(1 * ada), tx)
+}
