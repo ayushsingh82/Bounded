@@ -504,3 +504,137 @@ test fail_continuing_output_changes_allowlist() fail {
     }
   expect True = run(d, to_alice(1 * ada), tx)
 }
+
+test fail_vault_drained_more_than_amount() fail {
+  // Declares 1 ADA but leaves only 50 ADA behind.
+  let d = base_datum()
+  let tx =
+    Transaction {
+      ..spend_tx(1 * ada),
+      outputs: [
+        vault_output(VaultDatum { ..d, spent: 1 * ada }, 50 * ada),
+        pay_output(alice(), 1 * ada),
+      ],
+    }
+  expect True = run(d, to_alice(1 * ada), tx)
+}
+
+test fail_recipient_underpaid() fail {
+  let d = base_datum()
+  let tx =
+    Transaction {
+      ..spend_tx(5 * ada),
+      outputs: [
+        vault_output(VaultDatum { ..d, spent: 5 * ada }, 95 * ada),
+        pay_output(alice(), 1 * ada),
+      ],
+    }
+  expect True = run(d, to_alice(5 * ada), tx)
+}
+
+test fail_no_continuing_output() fail {
+  let tx =
+    Transaction { ..spend_tx(5 * ada), outputs: [pay_output(alice(), 5 * ada)] }
+  expect True = run(base_datum(), to_alice(5 * ada), tx)
+}
+
+test fail_two_continuing_outputs() fail {
+  let d = base_datum()
+  let tx =
+    Transaction {
+      ..spend_tx(5 * ada),
+      outputs: [
+        vault_output(VaultDatum { ..d, spent: 5 * ada }, 95 * ada),
+        vault_output(VaultDatum { ..d, spent: 5 * ada }, 2 * ada),
+        pay_output(alice(), 5 * ada),
+      ],
+    }
+  expect True = run(d, to_alice(5 * ada), tx)
+}
+
+test fail_two_vault_inputs_one_payment() fail {
+  // Double satisfaction: two vault UTxOs spent, one payment.
+  let d = base_datum()
+  let second =
+    Input {
+      output_reference: OutputReference {
+        transaction_id: #"2222222222222222222222222222222222222222222222222222222222222222",
+        output_index: 0,
+      },
+      output: Output {
+        address: vault_address(),
+        value: from_lovelace(100 * ada),
+        datum: InlineDatum(d),
+        reference_script: None,
+      },
+    }
+  let tx =
+    Transaction {
+      ..spend_tx(5 * ada),
+      inputs: [vault_input(d, 100 * ada), second],
+    }
+  expect True = run(d, to_alice(5 * ada), tx)
+}
+
+test fail_recipient_is_the_vault_itself() fail {
+  // Even if someone put the vault address in the allowlist.
+  let vault_leaf = leaf_of(vault_address())
+  let d =
+    VaultDatum {
+      ..base_datum(),
+      allowlist_root: merkle.node_hash(vault_leaf, leaf_of(bob())),
+    }
+  let tx =
+    Transaction {
+      ..spend_tx(1 * ada),
+      inputs: [vault_input(d, 100 * ada)],
+      outputs: [
+        vault_output(VaultDatum { ..d, spent: 1 * ada }, 99 * ada),
+        pay_output(vault_address(), 1 * ada),
+      ],
+    }
+  expect True =
+    run(
+      d,
+      AgentSpend {
+        recipient: vault_address(),
+        amount: 1 * ada,
+        proof: [ProofStep { sibling: leaf_of(bob()), sibling_on_left: False }],
+      },
+      tx,
+    )
+}
+
+test success_owner_can_withdraw_everything() {
+  let tx =
+    Transaction {
+      ..placeholder,
+      inputs: [vault_input(base_datum(), 100 * ada)],
+      outputs: [pay_output(alice(), 100 * ada)],
+      extra_signatories: [owner_key],
+    }
+  run(base_datum(), OwnerAction, tx)
+}
+
+test success_owner_can_act_while_paused() {
+  let tx =
+    Transaction {
+      ..placeholder,
+      inputs: [vault_input(base_datum(), 100 * ada)],
+      outputs: [pay_output(alice(), 100 * ada)],
+      extra_signatories: [owner_key],
+      reference_inputs: [mock_settings_input(True)],
+    }
+  run(base_datum(), OwnerAction, tx)
+}
+
+test fail_owner_action_without_owner_signature() fail {
+  let tx =
+    Transaction {
+      ..placeholder,
+      inputs: [vault_input(base_datum(), 100 * ada)],
+      outputs: [pay_output(alice(), 100 * ada)],
+      extra_signatories: [agent_key],
+    }
+  expect True = run(base_datum(), OwnerAction, tx)
+}
