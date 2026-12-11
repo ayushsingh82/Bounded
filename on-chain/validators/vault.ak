@@ -2,7 +2,7 @@ use aiken/collection/list
 use aiken/interval.{Finite}
 use cardano/address.{Address}
 use cardano/assets.{AssetName, PolicyId}
-use cardano/transaction.{OutputReference, Transaction}
+use cardano/transaction.{OutputReference, Transaction, find_input}
 use merkle.{ProofStep}
 
 // Agent spending vault.
@@ -44,24 +44,39 @@ validator vault(settings_policy: PolicyId, settings_token_name: AssetName) {
   spend(
     datum: Option<VaultDatum>,
     redeemer: VaultAction,
-    _own_ref: OutputReference,
+    own_ref: OutputReference,
     tx: Transaction,
   ) {
     expect Some(d) = datum
     when redeemer is {
       OwnerAction -> list.has(tx.extra_signatories, d.owner)
-      AgentSpend { .. } -> {
-        // The agent signed.
+      AgentSpend { recipient, proof, .. } -> {
+        // The vault UTxO being spent and its address.
+        expect Some(own_input) = find_input(tx.inputs, own_ref)
+        let own_address = own_input.output.address
+
+        // 1. Only the agent.
         let signed = list.has(tx.extra_signatories, d.agent)
-        // A finite validity range ending before expiry. The day is taken from
-        // the lower bound, which can never be later than the real time, so the
-        // agent cannot jump to a future day to reset its cap.
+
+        // 2. Time: a finite validity range ending before expiry. The day is taken
+        //    from the lower bound, which can never be later than the real time,
+        //    so the agent cannot jump to a future day to reset its cap.
         expect Finite(lo) = tx.validity_range.lower_bound.bound_type
         expect Finite(hi) = tx.validity_range.upper_bound.bound_type
         let day = lo / day_ms
         let in_time = hi <= d.expiry && day >= d.window_day
-        // Allowlist, cap, outputs and pause checks follow in later commits.
-        signed && in_time
+
+        // 3. Allowlist: the recipient is in the committed Merkle tree, and is
+        //    not the vault itself.
+        let recipient_data: Data = recipient
+        let allowed = merkle.verify(
+          d.allowlist_root,
+          merkle.leaf_hash(recipient_data),
+          proof,
+        ) && recipient != own_address
+
+        // Cap, output and pause checks follow in later commits.
+        signed && in_time && allowed
       }
     }
   }
