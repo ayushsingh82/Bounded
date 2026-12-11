@@ -163,6 +163,12 @@ fn bob() -> Address {
   )
 }
 
+fn mallory() -> Address {
+  address.from_verification_key(
+    #"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  )
+}
+
 fn leaf_of(a: Address) -> ByteArray {
   let data: Data = a
   merkle.leaf_hash(data)
@@ -319,4 +325,110 @@ test success_new_day_resets_cap() {
     validity_range: between(day6 + 1000, day6 + 600_000),
   }
   run(d, to_alice(5 * ada), tx)
+}
+
+test fail_cumulative_over_cap() fail {
+  let d = VaultDatum { ..base_datum(), spent: 4 * ada }
+  let tx =
+    Transaction {
+      ..spend_tx(7 * ada),
+      inputs: [vault_input(d, 96 * ada)],
+      outputs: [
+        vault_output(VaultDatum { ..d, spent: 11 * ada }, 89 * ada),
+        pay_output(alice(), 7 * ada),
+      ],
+    }
+  expect True = run(d, to_alice(7 * ada), tx)
+}
+
+test fail_new_day_without_resetting_counter() fail {
+  // Day 6 but the continuing datum keeps adding to the old counter.
+  let d = VaultDatum { ..base_datum(), spent: 10 * ada }
+  let day6 = 6 * day_ms
+  let tx =
+    Transaction {
+      ..spend_tx(5 * ada),
+      inputs: [vault_input(d, 90 * ada)],
+      outputs: [
+        vault_output(
+          VaultDatum { ..d, window_day: 6, spent: 15 * ada },
+          85 * ada,
+        ),
+        pay_output(alice(), 5 * ada),
+      ],
+      validity_range: between(day6 + 1000, day6 + 600_000),
+    }
+  expect True = run(d, to_alice(5 * ada), tx)
+}
+
+test fail_agent_uses_earlier_day_to_dodge_counter() fail {
+  // Window is on day 5; agent claims a validity range in day 4.
+  let d = base_datum()
+  let day4 = 4 * day_ms
+  let tx =
+    Transaction {
+      ..spend_tx(4 * ada),
+      validity_range: between(day4 + 1000, day4 + 600_000),
+    }
+  expect True = run(d, to_alice(4 * ada), tx)
+}
+
+test fail_over_daily_cap() fail {
+  expect True = run(base_datum(), to_alice(11 * ada), spend_tx(11 * ada))
+}
+
+test fail_zero_amount() fail {
+  expect True = run(base_datum(), to_alice(0), spend_tx(0))
+}
+
+test fail_negative_amount() fail {
+  expect True = run(base_datum(), to_alice(-5 * ada), spend_tx(-5 * ada))
+}
+
+test fail_recipient_not_allowlisted() fail {
+  let d = base_datum()
+  let tx =
+    Transaction {
+      ..spend_tx(1 * ada),
+      outputs: [
+        vault_output(VaultDatum { ..d, spent: 1 * ada }, 99 * ada),
+        pay_output(mallory(), 1 * ada),
+      ],
+    }
+  expect True =
+    run(
+      d,
+      AgentSpend { recipient: mallory(), amount: 1 * ada, proof: proof_alice() },
+      tx,
+    )
+}
+
+test fail_proof_for_another_recipient() fail {
+  // Alice's proof presented for Bob.
+  let d = base_datum()
+  let tx =
+    Transaction {
+      ..spend_tx(1 * ada),
+      outputs: [
+        vault_output(VaultDatum { ..d, spent: 1 * ada }, 99 * ada),
+        pay_output(bob(), 1 * ada),
+      ],
+    }
+  expect True =
+    run(
+      d,
+      AgentSpend { recipient: bob(), amount: 1 * ada, proof: proof_alice() },
+      tx,
+    )
+}
+
+test fail_without_agent_signature() fail {
+  let tx = Transaction { ..spend_tx(1 * ada), extra_signatories: [] }
+  expect True = run(base_datum(), to_alice(1 * ada), tx)
+}
+
+test fail_signed_by_owner_not_agent_as_agent_spend() fail {
+  // An agent spend must be signed by the agent, the owner's signature is not enough.
+  let tx = Transaction { ..spend_tx(1 * ada), extra_signatories: [owner_key] }
+  expect True = run(base_datum(), to_alice(1 * ada), tx)
 }
