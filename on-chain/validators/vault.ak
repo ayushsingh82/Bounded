@@ -1,4 +1,5 @@
 use aiken/collection/list
+use aiken/interval.{Finite}
 use cardano/address.{Address}
 use cardano/assets.{AssetName, PolicyId}
 use cardano/transaction.{OutputReference, Transaction}
@@ -49,8 +50,19 @@ validator vault(settings_policy: PolicyId, settings_token_name: AssetName) {
     expect Some(d) = datum
     when redeemer is {
       OwnerAction -> list.has(tx.extra_signatories, d.owner)
-      // Agent spends are added in the following commits.
-      AgentSpend { .. } -> False
+      AgentSpend { .. } -> {
+        // The agent signed.
+        let signed = list.has(tx.extra_signatories, d.agent)
+        // A finite validity range ending before expiry. The day is taken from
+        // the lower bound, which can never be later than the real time, so the
+        // agent cannot jump to a future day to reset its cap.
+        expect Finite(lo) = tx.validity_range.lower_bound.bound_type
+        expect Finite(hi) = tx.validity_range.upper_bound.bound_type
+        let day = lo / day_ms
+        let in_time = hi <= d.expiry && day >= d.window_day
+        // Allowlist, cap, outputs and pause checks follow in later commits.
+        signed && in_time
+      }
     }
   }
 
