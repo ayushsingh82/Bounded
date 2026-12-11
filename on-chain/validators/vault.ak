@@ -5,12 +5,9 @@ use cardano/assets.{
   AssetName, PolicyId, from_lovelace, lovelace_of, policies, without_lovelace,
 }
 use cardano/transaction.{
-  InlineDatum, Input, Output, OutputReference, Transaction, find_input,
-  placeholder,
+  InlineDatum, Input, Output, OutputReference, Transaction, find_input, placeholder,
 }
-use helpers.{
-  mock_settings_input, test_settings_policy, test_settings_token_name,
-}
+use helpers.{mock_settings_input, test_settings_policy, test_settings_token_name}
 use merkle.{ProofStep}
 use protocol_settings
 
@@ -66,11 +63,7 @@ validator vault(settings_policy: PolicyId, settings_token_name: AssetName) {
 
         // 1. Only the agent, and only while the protocol is not paused.
         let signed = list.has(tx.extra_signatories, d.agent)
-        let live = !protocol_settings.read(
-          tx,
-          settings_policy,
-          settings_token_name,
-        ).pause_protocol
+        let live = !protocol_settings.read(tx, settings_policy, settings_token_name).pause_protocol
 
         // 2. Time: a finite validity range ending before expiry. The day is taken
         //    from the lower bound, which can never be later than the real time,
@@ -83,51 +76,49 @@ validator vault(settings_policy: PolicyId, settings_token_name: AssetName) {
         // 3. Allowlist: the recipient is in the committed Merkle tree, and is
         //    not the vault itself.
         let recipient_data: Data = recipient
-        let allowed = merkle.verify(
-          d.allowlist_root,
-          merkle.leaf_hash(recipient_data),
-          proof,
-        ) && recipient != own_address
+        let allowed =
+          merkle.verify(d.allowlist_root, merkle.leaf_hash(recipient_data), proof)
+            && recipient != own_address
 
         // 4. Cap: positive amount, and daily total stays within the cap.
-        let spent_before = if day > d.window_day {
-          0
-        } else {
-          d.spent
-        }
+        let spent_before =
+          if day > d.window_day {
+            0
+          } else {
+            d.spent
+          }
         let spent_after = spent_before + amount
         let within_cap = amount > 0 && spent_after <= d.daily_cap
 
         // 5. Exactly one vault input, so one payment cannot satisfy two vaults.
-        let one_vault_input = list.count(
-          tx.inputs,
-          fn(i) { i.output.address == own_address },
-        ) == 1
+        let one_vault_input =
+          list.count(tx.inputs, fn(i) { i.output.address == own_address }) == 1
 
         // 6. Exactly one continuing output at the vault address: same rules, updated
         //    spend counter, ADA only, balance reduced by exactly `amount`.
-        expect [continuing] = list.filter(
-          tx.outputs,
-          fn(o) { o.address == own_address },
-        )
+        expect [continuing] =
+          list.filter(tx.outputs, fn(o) { o.address == own_address })
         expect InlineDatum(raw) = continuing.datum
         expect next: VaultDatum = raw
-        let datum_ok = next == VaultDatum {
-          ..d,
-          window_day: day,
-          spent: spent_after,
-        }
-        let value_ok = lovelace_of(continuing.value) == lovelace_of(
-          own_input.output.value,
-        ) - amount && policies(without_lovelace(continuing.value)) == [] && policies(
-          without_lovelace(own_input.output.value),
-        ) == []
+        let datum_ok =
+          next == VaultDatum {
+            ..d,
+            window_day: day,
+            spent: spent_after,
+          }
+        let value_ok =
+          lovelace_of(continuing.value) == lovelace_of(own_input.output.value) - amount && policies(
+            without_lovelace(continuing.value),
+          ) == [] && policies(without_lovelace(own_input.output.value)) == []
 
         // 7. The recipient actually receives `amount`.
-        let paid = list.any(
-          tx.outputs,
-          fn(o) { o.address == recipient && lovelace_of(o.value) >= amount },
-        )
+        let paid =
+          list.any(
+            tx.outputs,
+            fn(o) {
+              o.address == recipient && lovelace_of(o.value) >= amount
+            },
+          )
 
         signed && live && in_time && allowed && within_cap && one_vault_input && datum_ok && value_ok && paid
       }
@@ -283,13 +274,14 @@ test success_exact_cap() {
 
 test success_second_recipient() {
   let d = base_datum()
-  let tx = Transaction {
-    ..spend_tx(3 * ada),
-    outputs: [
-      vault_output(VaultDatum { ..d, spent: 3 * ada }, 97 * ada),
-      pay_output(bob(), 3 * ada),
-    ],
-  }
+  let tx =
+    Transaction {
+      ..spend_tx(3 * ada),
+      outputs: [
+        vault_output(VaultDatum { ..d, spent: 3 * ada }, 97 * ada),
+        pay_output(bob(), 3 * ada),
+      ],
+    }
   run(
     d,
     AgentSpend { recipient: bob(), amount: 3 * ada, proof: proof_bob() },
@@ -300,31 +292,16 @@ test success_second_recipient() {
 test success_spend_accumulates_within_day() {
   // 4 ADA already spent today, spend 6 more: exactly the cap.
   let d = VaultDatum { ..base_datum(), spent: 4 * ada }
-  let tx = Transaction {
-    ..spend_tx(6 * ada),
-    inputs: [vault_input(d, 96 * ada)],
-    outputs: [
-      vault_output(VaultDatum { ..d, spent: 10 * ada }, 90 * ada),
-      pay_output(alice(), 6 * ada),
-    ],
-  }
+  let tx =
+    Transaction {
+      ..spend_tx(6 * ada),
+      inputs: [vault_input(d, 96 * ada)],
+      outputs: [
+        vault_output(VaultDatum { ..d, spent: 10 * ada }, 90 * ada),
+        pay_output(alice(), 6 * ada),
+      ],
+    }
   run(d, to_alice(6 * ada), tx)
-}
-
-test success_new_day_resets_cap() {
-  // Spent the full cap on day 5; on day 6 the counter resets.
-  let d = VaultDatum { ..base_datum(), spent: 10 * ada }
-  let day6 = 6 * day_ms
-  let tx = Transaction {
-    ..spend_tx(5 * ada),
-    inputs: [vault_input(d, 90 * ada)],
-    outputs: [
-      vault_output(VaultDatum { ..d, window_day: 6, spent: 5 * ada }, 85 * ada),
-      pay_output(alice(), 5 * ada),
-    ],
-    validity_range: between(day6 + 1000, day6 + 600_000),
-  }
-  run(d, to_alice(5 * ada), tx)
 }
 
 test fail_cumulative_over_cap() fail {
@@ -339,6 +316,26 @@ test fail_cumulative_over_cap() fail {
       ],
     }
   expect True = run(d, to_alice(7 * ada), tx)
+}
+
+test success_new_day_resets_cap() {
+  // Spent the full cap on day 5; on day 6 the counter resets.
+  let d = VaultDatum { ..base_datum(), spent: 10 * ada }
+  let day6 = 6 * day_ms
+  let tx =
+    Transaction {
+      ..spend_tx(5 * ada),
+      inputs: [vault_input(d, 90 * ada)],
+      outputs: [
+        vault_output(
+          VaultDatum { ..d, window_day: 6, spent: 5 * ada },
+          85 * ada,
+        ),
+        pay_output(alice(), 5 * ada),
+      ],
+      validity_range: between(day6 + 1000, day6 + 600_000),
+    }
+  run(d, to_alice(5 * ada), tx)
 }
 
 test fail_new_day_without_resetting_counter() fail {
@@ -637,4 +634,14 @@ test fail_owner_action_without_owner_signature() fail {
       extra_signatories: [agent_key],
     }
   expect True = run(base_datum(), OwnerAction, tx)
+}
+
+// Cross-check with off-chain/src/merkle.ts: these hex values are printed by
+// off-chain/src/merkle.test.ts. If either side changes its hashing, this fails.
+test leaf_matches_offchain() {
+  leaf_of(alice()) == #"61a49d8678a62889bbcd4daf1b138c943bdb9f3bec88fccc689ead643a01d312"
+}
+
+test root_matches_offchain() {
+  root() == #"a05e787d8048a02d3dbd00ffa902ffaa42ed199d729e4dfc2ff20b03554d21e1"
 }
