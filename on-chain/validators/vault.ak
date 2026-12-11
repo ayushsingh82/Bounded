@@ -6,6 +6,7 @@ use cardano/assets.{
 }
 use cardano/transaction.{InlineDatum, OutputReference, Transaction, find_input}
 use merkle.{ProofStep}
+use protocol_settings
 
 // Agent spending vault.
 //
@@ -57,8 +58,13 @@ validator vault(settings_policy: PolicyId, settings_token_name: AssetName) {
         expect Some(own_input) = find_input(tx.inputs, own_ref)
         let own_address = own_input.output.address
 
-        // 1. Only the agent.
+        // 1. Only the agent, and only while the protocol is not paused.
         let signed = list.has(tx.extra_signatories, d.agent)
+        let live = !protocol_settings.read(
+          tx,
+          settings_policy,
+          settings_token_name,
+        ).pause_protocol
 
         // 2. Time: a finite validity range ending before expiry. The day is taken
         //    from the lower bound, which can never be later than the real time,
@@ -117,8 +123,7 @@ validator vault(settings_policy: PolicyId, settings_token_name: AssetName) {
           fn(o) { o.address == recipient && lovelace_of(o.value) >= amount },
         )
 
-        // The pause check follow in later commits.
-        signed && in_time && allowed && within_cap && one_vault_input && datum_ok && value_ok && paid
+        signed && live && in_time && allowed && within_cap && one_vault_input && datum_ok && value_ok && paid
       }
     }
   }
