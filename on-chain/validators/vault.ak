@@ -1,8 +1,10 @@
 use aiken/collection/list
 use aiken/interval.{Finite}
 use cardano/address.{Address}
-use cardano/assets.{AssetName, PolicyId}
-use cardano/transaction.{OutputReference, Transaction, find_input}
+use cardano/assets.{
+  AssetName, PolicyId, lovelace_of, policies, without_lovelace,
+}
+use cardano/transaction.{InlineDatum, OutputReference, Transaction, find_input}
 use merkle.{ProofStep}
 
 // Agent spending vault.
@@ -84,8 +86,33 @@ validator vault(settings_policy: PolicyId, settings_token_name: AssetName) {
         let spent_after = spent_before + amount
         let within_cap = amount > 0 && spent_after <= d.daily_cap
 
-        // Output and pause checks follow in later commits.
-        signed && in_time && allowed && within_cap
+        // 5. Exactly one continuing output at the vault address: same rules, updated
+        //    spend counter, ADA only, balance reduced by exactly `amount`.
+        expect [continuing] = list.filter(
+          tx.outputs,
+          fn(o) { o.address == own_address },
+        )
+        expect InlineDatum(raw) = continuing.datum
+        expect next: VaultDatum = raw
+        let datum_ok = next == VaultDatum {
+          ..d,
+          window_day: day,
+          spent: spent_after,
+        }
+        let value_ok = lovelace_of(continuing.value) == lovelace_of(
+          own_input.output.value,
+        ) - amount && policies(without_lovelace(continuing.value)) == [] && policies(
+          without_lovelace(own_input.output.value),
+        ) == []
+
+        // 7. The recipient actually receives `amount`.
+        let paid = list.any(
+          tx.outputs,
+          fn(o) { o.address == recipient && lovelace_of(o.value) >= amount },
+        )
+
+        // Single-input and pause checks follow in later commits.
+        signed && in_time && allowed && within_cap && datum_ok && value_ok && paid
       }
     }
   }
