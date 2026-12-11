@@ -86,7 +86,13 @@ validator vault(settings_policy: PolicyId, settings_token_name: AssetName) {
         let spent_after = spent_before + amount
         let within_cap = amount > 0 && spent_after <= d.daily_cap
 
-        // 5. Exactly one continuing output at the vault address: same rules, updated
+        // 5. Exactly one vault input, so one payment cannot satisfy two vaults.
+        let one_vault_input = list.count(
+          tx.inputs,
+          fn(i) { i.output.address == own_address },
+        ) == 1
+
+        // 6. Exactly one continuing output at the vault address: same rules, updated
         //    spend counter, ADA only, balance reduced by exactly `amount`.
         expect [continuing] = list.filter(
           tx.outputs,
@@ -111,8 +117,8 @@ validator vault(settings_policy: PolicyId, settings_token_name: AssetName) {
           fn(o) { o.address == recipient && lovelace_of(o.value) >= amount },
         )
 
-        // Single-input and pause checks follow in later commits.
-        signed && in_time && allowed && within_cap && datum_ok && value_ok && paid
+        // The pause check follow in later commits.
+        signed && in_time && allowed && within_cap && one_vault_input && datum_ok && value_ok && paid
       }
     }
   }
