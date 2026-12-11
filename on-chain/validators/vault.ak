@@ -1,10 +1,16 @@
 use aiken/collection/list
-use aiken/interval.{Finite}
+use aiken/interval.{Finite, between}
 use cardano/address.{Address}
 use cardano/assets.{
-  AssetName, PolicyId, lovelace_of, policies, without_lovelace,
+  AssetName, PolicyId, from_lovelace, lovelace_of, policies, without_lovelace,
 }
-use cardano/transaction.{InlineDatum, OutputReference, Transaction, find_input}
+use cardano/transaction.{
+  InlineDatum, Input, Output, OutputReference, Transaction, find_input,
+  placeholder,
+}
+use helpers.{
+  mock_settings_input, test_settings_policy, test_settings_token_name,
+}
 use merkle.{ProofStep}
 use protocol_settings
 
@@ -131,4 +137,186 @@ validator vault(settings_policy: PolicyId, settings_token_name: AssetName) {
   else(_) {
     fail
   }
+}
+
+// --------------------------------- TESTS --------------------------------------
+
+const owner_key = #"0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+
+const agent_key = #"0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"
+
+const vault_hash = #"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+
+fn vault_address() -> Address {
+  address.from_script(vault_hash)
+}
+
+fn alice() -> Address {
+  address.from_verification_key(
+    #"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+  )
+}
+
+fn bob() -> Address {
+  address.from_verification_key(
+    #"b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+  )
+}
+
+fn leaf_of(a: Address) -> ByteArray {
+  let data: Data = a
+  merkle.leaf_hash(data)
+}
+
+/// Tree over [alice, bob].
+fn root() -> ByteArray {
+  merkle.node_hash(leaf_of(alice()), leaf_of(bob()))
+}
+
+fn proof_alice() -> List<ProofStep> {
+  [ProofStep { sibling: leaf_of(bob()), sibling_on_left: False }]
+}
+
+fn proof_bob() -> List<ProofStep> {
+  [ProofStep { sibling: leaf_of(alice()), sibling_on_left: True }]
+}
+
+const day5 = 5
+
+const ada = 1_000_000
+
+fn base_datum() -> VaultDatum {
+  VaultDatum {
+    owner: owner_key,
+    agent: agent_key,
+    daily_cap: 10 * ada,
+    window_day: day5,
+    spent: 0,
+    allowlist_root: root(),
+    expiry: 9 * day_ms,
+  }
+}
+
+const vault_ref_index = 0
+
+fn vault_ref() -> OutputReference {
+  OutputReference {
+    transaction_id: #"1111111111111111111111111111111111111111111111111111111111111111",
+    output_index: vault_ref_index,
+  }
+}
+
+fn vault_input(datum: VaultDatum, lovelace: Int) -> Input {
+  Input {
+    output_reference: vault_ref(),
+    output: Output {
+      address: vault_address(),
+      value: from_lovelace(lovelace),
+      datum: InlineDatum(datum),
+      reference_script: None,
+    },
+  }
+}
+
+fn vault_output(datum: VaultDatum, lovelace: Int) -> Output {
+  Output {
+    address: vault_address(),
+    value: from_lovelace(lovelace),
+    datum: InlineDatum(datum),
+    reference_script: None,
+  }
+}
+
+fn pay_output(to: Address, lovelace: Int) -> Output {
+  Output {
+    address: to,
+    value: from_lovelace(lovelace),
+    datum: transaction.NoDatum,
+    reference_script: None,
+  }
+}
+
+/// A valid agent spend of `amount` from a 100 ADA vault during day 5.
+fn spend_tx(amount: Int) -> Transaction {
+  let d = base_datum()
+  Transaction {
+    ..placeholder,
+    inputs: [vault_input(d, 100 * ada)],
+    outputs: [
+      vault_output(VaultDatum { ..d, spent: amount }, 100 * ada - amount),
+      pay_output(alice(), amount),
+    ],
+    extra_signatories: [agent_key],
+    validity_range: between(day5 * day_ms + 1000, day5 * day_ms + 600_000),
+    reference_inputs: [mock_settings_input(False)],
+  }
+}
+
+fn run(d: VaultDatum, r: VaultAction, tx: Transaction) -> Bool {
+  vault.spend(
+    test_settings_policy,
+    test_settings_token_name,
+    Some(d),
+    r,
+    vault_ref(),
+    tx,
+  )
+}
+
+fn to_alice(amount: Int) -> VaultAction {
+  AgentSpend { recipient: alice(), amount, proof: proof_alice() }
+}
+
+test success_agent_spend() {
+  run(base_datum(), to_alice(4 * ada), spend_tx(4 * ada))
+}
+
+test success_exact_cap() {
+  run(base_datum(), to_alice(10 * ada), spend_tx(10 * ada))
+}
+
+test success_second_recipient() {
+  let d = base_datum()
+  let tx = Transaction {
+    ..spend_tx(3 * ada),
+    outputs: [
+      vault_output(VaultDatum { ..d, spent: 3 * ada }, 97 * ada),
+      pay_output(bob(), 3 * ada),
+    ],
+  }
+  run(
+    d,
+    AgentSpend { recipient: bob(), amount: 3 * ada, proof: proof_bob() },
+    tx,
+  )
+}
+
+test success_spend_accumulates_within_day() {
+  // 4 ADA already spent today, spend 6 more: exactly the cap.
+  let d = VaultDatum { ..base_datum(), spent: 4 * ada }
+  let tx = Transaction {
+    ..spend_tx(6 * ada),
+    inputs: [vault_input(d, 96 * ada)],
+    outputs: [
+      vault_output(VaultDatum { ..d, spent: 10 * ada }, 90 * ada),
+      pay_output(alice(), 6 * ada),
+    ],
+  }
+  run(d, to_alice(6 * ada), tx)
+}
+
+test success_new_day_resets_cap() {
+  // Spent the full cap on day 5; on day 6 the counter resets.
+  let d = VaultDatum { ..base_datum(), spent: 10 * ada }
+  let day6 = 6 * day_ms
+  let tx = Transaction {
+    ..spend_tx(5 * ada),
+    inputs: [vault_input(d, 90 * ada)],
+    outputs: [
+      vault_output(VaultDatum { ..d, window_day: 6, spent: 5 * ada }, 85 * ada),
+      pay_output(alice(), 5 * ada),
+    ],
+    validity_range: between(day6 + 1000, day6 + 600_000),
+  }
+  run(d, to_alice(5 * ada), tx)
 }
