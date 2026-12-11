@@ -50,7 +50,7 @@ validator vault(settings_policy: PolicyId, settings_token_name: AssetName) {
     expect Some(d) = datum
     when redeemer is {
       OwnerAction -> list.has(tx.extra_signatories, d.owner)
-      AgentSpend { recipient, proof, .. } -> {
+      AgentSpend { recipient, amount, proof } -> {
         // The vault UTxO being spent and its address.
         expect Some(own_input) = find_input(tx.inputs, own_ref)
         let own_address = own_input.output.address
@@ -75,8 +75,17 @@ validator vault(settings_policy: PolicyId, settings_token_name: AssetName) {
           proof,
         ) && recipient != own_address
 
-        // Cap, output and pause checks follow in later commits.
-        signed && in_time && allowed
+        // 4. Cap: positive amount, and daily total stays within the cap.
+        let spent_before = if day > d.window_day {
+          0
+        } else {
+          d.spent
+        }
+        let spent_after = spent_before + amount
+        let within_cap = amount > 0 && spent_after <= d.daily_cap
+
+        // Output and pause checks follow in later commits.
+        signed && in_time && allowed && within_cap
       }
     }
   }
