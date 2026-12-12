@@ -49,3 +49,13 @@ clean:
     just -f devnet/Justfile clean
     rm -f blueprint/plutus.json
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'
+
+# --- Frontend (Next.js) ---
+# One command: installs and starts the agent console on http://localhost:3000.
+# Copy frontend/.env.example to frontend/.env.local first.
+web:
+    cd frontend && npm install && npm run dev
+
+# Local demo with a fresh vault on a devnet: one command, Ctrl-C to stop.
+demo:
+    @bash scripts/demo.sh
