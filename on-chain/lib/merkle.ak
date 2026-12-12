@@ -23,18 +23,17 @@ pub fn node_hash(left: ByteArray, right: ByteArray) -> ByteArray {
 
 /// Fold the proof from leaf to root and compare with the expected root.
 pub fn verify(root: ByteArray, leaf: ByteArray, proof: List<ProofStep>) -> Bool {
-  let computed =
-    list.foldl(
-      proof,
-      leaf,
-      fn(step, acc) {
-        if step.sibling_on_left {
-          node_hash(step.sibling, acc)
-        } else {
-          node_hash(acc, step.sibling)
-        }
-      },
-    )
+  let computed = list.foldl(
+    proof,
+    leaf,
+    fn(step, acc) {
+      if step.sibling_on_left {
+        node_hash(step.sibling, acc)
+      } else {
+        node_hash(acc, step.sibling)
+      }
+    },
+  )
   computed == root
 }
 
