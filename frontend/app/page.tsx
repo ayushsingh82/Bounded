@@ -37,7 +37,7 @@ const ATTACKS = [
 const FAQ = [
   ["What is the most I can lose?", "One daily cap for each day until you revoke the key or the vault expires, and only to addresses you approved."],
   ["Does the AI decide what is allowed?", "No. The rules are in an Aiken validator. The agent can only ask."],
-  ["Is it audited or live on a public network?", "No. It is a hackathon prototype, tested on a local devnet. It is not audited and not yet deployed to preprod."],
+  ["Is it audited or live on a public network?", "It is a hackathon prototype, deployed to the preprod test network. It is not audited and not on mainnet."],
 ];
 
 /** Stagger: the nth item of a row appears a little after the one before it. */
