@@ -153,3 +153,211 @@ export function remainingToday(datum: VaultDatum, now: number): bigint {
   const left = datum.dailyCap - spent;
   return left > 0n ? left : 0n;
 }
+
+// -------------------------------- contract -----------------------------------
+
+function vaultCompiledCode(): string {
+  if (bundledBlueprint === null) {
+    throw new Error("No blueprint bundled. Run `just build` at the project root first.");
+  }
+  return findValidator(bundledBlueprint, "vault.spend");
+}
+
+const lovelaceOf = (utxo: UTxO): bigint =>
+  BigInt(utxo.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0");
+
+export type VaultContractInput = {
+  provider: VaultProvider;
+  network: NetworkInput;
+  /** The wallet that pays fees and signs: the owner for owner actions, the agent for spends. */
+  wallet: TxWallet;
+  /** The Settings instance whose `pause_protocol` flag freezes agent spends. */
+  settings: SettingsRef;
+};
+
+export class VaultContract {
+  private readonly provider: VaultProvider;
+  private readonly wallet: TxWallet;
+  private readonly settings: SettingsRef;
+  private readonly builder: TxBuilder;
+  private readonly code: string;
+
+  constructor(input: VaultContractInput) {
+    this.provider = input.provider;
+    this.wallet = input.wallet;
+    this.settings = input.settings;
+    this.builder = new TxBuilder({ network: input.network, provider: input.provider });
+    this.code = applyParamsToScript(
+      vaultCompiledCode(),
+      [input.settings.policyId, input.settings.tokenName],
+    );
+  }
+
+  /** The parameterised vault script and its address. */
+  scripts() {
+    return {
+      code: this.code,
+      address: this.builder.scriptAddress({ code: this.code, version: LANGUAGE_VERSION }),
+    };
+  }
+
+  /** Vault UTxOs at the script address, optionally narrowed by owner and agent. */
+  async findVaults(filter: { owner?: string; agent?: string } = {}): Promise<VaultUtxo[]> {
+    const utxos = await this.provider.fetchAddressUTxOs(this.scripts().address);
+    const found: VaultUtxo[] = [];
+    for (const utxo of utxos) {
+      if (utxo.output.plutusData === undefined) continue;
+      let datum: VaultDatum;
+      try {
+        datum = decodeDatum(utxo.output.plutusData);
+      } catch {
+        continue; // not a vault UTxO (someone sent something else here)
+      }
+      if (filter.owner && datum.owner !== filter.owner) continue;
+      if (filter.agent && datum.agent !== filter.agent) continue;
+      found.push({ utxo, datum, lovelace: lovelaceOf(utxo) });
+    }
+    return found;
+  }
+
+  private async walletKeyHash(): Promise<string> {
+    const { changeAddress } = await this.builder.readPayer(this.wallet);
+    const { pubKeyHash } = deserializeAddress(changeAddress);
+    if (!pubKeyHash) throw new Error("The wallet's change address has no payment key");
+    return pubKeyHash;
+  }
+
+  /** Create a vault: lock `lovelace` with the owner's rules. The wallet is the owner. */
+  async create(rules: VaultRules, lovelace: bigint, now?: number): Promise<BuiltTx> {
+    const t = now ?? (await chainTime(this.provider));
+    const datum: VaultDatum = {
+      owner: await this.walletKeyHash(),
+      agent: rules.agentKeyHash,
+      dailyCap: rules.dailyCap,
+      windowDay: utcDay(t),
+      spent: 0n,
+      allowlistRoot: allowlistRoot(rules.allowlist),
+      expiry: BigInt(rules.expiry),
+    };
+    return this.builder.build(
+      [
+        output({
+          address: this.scripts().address,
+          value: { lovelace },
+          datum: { type: "inline", data: encodeDatum(datum) },
+          label: "vault",
+        }),
+      ],
+      { payer: this.wallet },
+    );
+  }
+
+  /**
+   * Agent spend: pay `amount` lovelace to an allowlisted `recipient`. The wallet
+   * must be the agent's. Returns the built, UNSIGNED transaction and the vault's
+   * next datum.
+   */
+  async agentSpend(
+    vault: VaultUtxo,
+    allowlist: string[],
+    recipient: string,
+    amount: bigint,
+    now?: number,
+  ): Promise<{ built: BuiltTx; next: VaultDatum }> {
+    const t = now ?? (await chainTime(this.provider));
+    let proof: ProofStep[] | undefined;
+    try {
+      proof = allowlistProof(allowlist, recipient);
+    } catch {
+      proof = undefined;
+    }
+    const plan = planSpend(vault.datum, vault.lovelace, proof !== undefined, amount, t);
+    if (!plan.ok || proof === undefined) {
+      throw new Error(plan.ok ? "recipient is not on the allowlist" : plan.reason);
+    }
+    const settingsUtxo = await findSettingsUtxo(this.provider, this.settings);
+    if (settingsUtxo === undefined) {
+      throw new Error(`Settings UTxO not found at ${this.settings.address}`);
+    }
+
+    const built = await this.builder.build(
+      [
+        spend.plutus({
+          utxo: vault.utxo,
+          script: { code: this.code, version: LANGUAGE_VERSION },
+          redeemer: { data: agentSpendRedeemer(recipient, amount, proof) },
+          label: "vault",
+        }),
+        referenceInput({ utxo: settingsUtxo, label: "settings" }),
+        output({
+          address: vault.utxo.output.address,
+          value: { lovelace: vault.lovelace - amount },
+          datum: { type: "inline", data: encodeDatum(plan.next) },
+          label: "vault-next",
+        }),
+        output({ address: recipient, value: { lovelace: amount }, label: "recipient" }),
+        guard.pubKey({ keyHash: vault.datum.agent }),
+        validity({ from: t, until: Math.min(t + SPEND_TTL_MS, Number(vault.datum.expiry)) }),
+      ],
+      { payer: this.wallet },
+    );
+    return { built, next: plan.next };
+  }
+
+  /** Owner: take everything out of the vault. Works while paused and after expiry. */
+  async ownerWithdraw(vault: VaultUtxo): Promise<BuiltTx> {
+    return this.builder.build(
+      [
+        spend.plutus({
+          utxo: vault.utxo,
+          script: { code: this.code, version: LANGUAGE_VERSION },
+          redeemer: { data: ownerRedeemer() },
+          label: "vault",
+        }),
+        guard.pubKey({ keyHash: vault.datum.owner }),
+      ],
+      { payer: this.wallet },
+    );
+  }
+
+  /**
+   * Owner: change the rules, keeping the funds in the vault. Giving a new
+   * `agentKeyHash` revokes the old agent immediately. The spend counter resets.
+   */
+  async ownerUpdate(
+    vault: VaultUtxo,
+    changes: Partial<VaultRules>,
+    now?: number,
+  ): Promise<BuiltTx> {
+    const t = now ?? (await chainTime(this.provider));
+    const next: VaultDatum = {
+      ...vault.datum,
+      agent: changes.agentKeyHash ?? vault.datum.agent,
+      dailyCap: changes.dailyCap ?? vault.datum.dailyCap,
+      allowlistRoot: changes.allowlist
+        ? allowlistRoot(changes.allowlist)
+        : vault.datum.allowlistRoot,
+      expiry: changes.expiry !== undefined ? BigInt(changes.expiry) : vault.datum.expiry,
+      windowDay: utcDay(t),
+      spent: 0n,
+    };
+    return this.builder.build(
+      [
+        spend.plutus({
+          utxo: vault.utxo,
+          script: { code: this.code, version: LANGUAGE_VERSION },
+          redeemer: { data: ownerRedeemer() },
+          label: "vault",
+        }),
+        output({
+          address: vault.utxo.output.address,
+          value: { lovelace: vault.lovelace },
+          datum: { type: "inline", data: encodeDatum(next) },
+          label: "vault-next",
+        }),
+        guard.pubKey({ keyHash: vault.datum.owner }),
+      ],
+      { payer: this.wallet },
+    );
+  }
+}
