@@ -1,4 +1,4 @@
-# Off-chain component (MeshJS + contracts-library, beta) — GiftCard gated by
+# Off-chain component (MeshJS + contracts-library, beta) — Bounded agent vault gated by
 # the Settings protocol's pause flag
 # Part of agent-vault
 #
@@ -31,7 +31,7 @@ dev: _install
     npm run start
 
 # Launch the Settings instance (pause_protocol = false), owned by your wallet's
-# key, and save it to settings.json. Gift cards are bound to it. <delay> is the
+# key, and save it to settings.json. The vault is bound to it. <delay> is the
 # minimum ms between proposing a change and applying it.
 settings-init delay="0": _install
     npx tsx src/cli.ts settings-init {{delay}}
@@ -44,17 +44,38 @@ pause: _install
 unpause: _install
     npx tsx src/cli.ts unpause
 
-# Create a gift card: mint a token and lock <lovelace> at the script address.
-# Submits to the local devnet if one is running (INDEXER_URL in ../.env), else
-# to Demeter (needs DEMETER_API_KEY). Needs MNEMONIC either way — see
-# .env.example.
-create token lovelace: _install
-    npx tsx src/cli.ts create {{token}} {{lovelace}}
+# ---- Agent spending vault ---------------------------------------------------
+# Owner commands sign with MNEMONIC. The HTTP endpoint signs with AGENT_MNEMONIC
+# and never sees the owner's key. See ../spec/vault.md.
 
-# Redeem the gift card produced by the create transaction <txhash>. Fails while
-# the protocol is paused.
-redeem txhash: _install
-    npx tsx src/cli.ts redeem {{txhash}}
+# Print the owner's payment key hash (put it in OWNER_KEY_HASH for the endpoint).
+vault-owner-key: _install
+    @npx tsx src/vault-cli.ts vault-owner-key
+
+# Print the agent's payment key hash (from AGENT_MNEMONIC).
+vault-agent-key: _install
+    @npx tsx src/vault-cli.ts vault-agent-key
+
+# Create a vault: <ada> locked, <cap> ADA/day, valid <days> days, paying the
+# addresses in <allowlist> (JSON array), spendable by <agent> (key hash).
+vault-create ada cap days allowlist agent: _install
+    npx tsx src/vault-cli.ts vault-create {{ada}} {{cap}} {{days}} {{allowlist}} {{agent}}
+
+vault-status: _install
+    npx tsx src/vault-cli.ts vault-status
+
+# Change the rules, e.g. `just vault-update --cap 5` or `--agent <new-key-hash>`
+# (a new agent key revokes the old one at once).
+vault-update *flags: _install
+    npx tsx src/vault-cli.ts vault-update {{flags}}
+
+# Owner takes all funds out. Works while paused and after expiry.
+vault-withdraw: _install
+    npx tsx src/vault-cli.ts vault-withdraw
+
+# Run the public agent endpoint (needs AGENT_MNEMONIC, API_KEY, OWNER_KEY_HASH).
+serve: _install
+    npx tsx src/server.ts
 
 clean:
     @rm -rf node_modules dist
