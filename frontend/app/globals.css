@@ -163,7 +163,33 @@ a.kpi:hover { border-color: var(--green); border-style: solid; transform: transl
 .checks li.bad b { background: var(--bad); } .checks li.bad em { color: var(--bad); }
 .address { margin: 0 18px 18px; padding: 12px 14px; background: var(--bg); border: 1px dashed #b9d3c5; word-break: break-all; }
 
+.marketbar p { color: var(--ink2); margin-bottom: 14px; }
+.field.search { width: 200px; margin-left: auto; }
+.quick .field.wide { width: 100%; }
+.apis { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.api { display: flex; flex-direction: column; gap: 12px; padding: 18px; min-width: 0; }
+.apihead { display: flex; justify-content: space-between; gap: 8px; }
+.card.api > h3 { padding: 0; border: 0; font-size: 18px; }
+.api > p { color: var(--mute); font-size: 14px; }
+.api dl { margin: 0 0 auto; font-size: 13px; }
+.api dl div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px dashed #d4e5dc; }
+.api dt { color: var(--mute); } .api dd { margin: 0; text-align: right; }
+.api pre { margin: 0; max-height: 180px; overflow: auto; padding: 12px; background: #0b100e; color: #d5f7e4; font: 12px/1.6 var(--mono); }
+
+.vform { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.vform label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; color: var(--mute); }
+.vform .field { width: 100%; }
+.vform textarea { resize: vertical; }
+.vform .wide { grid-column: 1 / -1; }
+.rowacts { display: flex; gap: 8px; justify-content: flex-end; }
+
+.chart { display: flex; align-items: flex-end; gap: 14px; padding: 18px; overflow-x: auto; }
+.chart div { display: grid; justify-items: center; gap: 6px; font-size: 12px; }
+.chart i { width: 34px; background: #067a46; }
+.chart span { color: var(--mute); }
+
 @media (max-width: 900px) {
+  .vform { grid-template-columns: 1fr; }
   .grid2 { grid-template-columns: 1fr; }
   .shell { grid-template-columns: 1fr; }
   aside { position: static; height: auto; gap: 12px; border-right: 0; border-bottom: 1px solid var(--line); min-width: 0; }

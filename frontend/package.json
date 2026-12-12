@@ -7,10 +7,13 @@
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "sync-onchain": "node scripts/sync-onchain.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0",
+    "@meshsdk/core": "^2.0.1",
+    "@noble/hashes": "^1.8.2",
     "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

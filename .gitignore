@@ -39,3 +39,6 @@ on-chain/plutus.json
 # Local demo state (throwaway keys)
 .demo/
 off-chain/settings.json
+
+# The web app needs its copy of the blueprint to build on its own
+!frontend/lib/onchain/blueprint.generated.ts

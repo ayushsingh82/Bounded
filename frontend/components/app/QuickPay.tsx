@@ -10,11 +10,15 @@ export function QuickPay() {
   const { allowlist, vault, payNow } = useVault();
   const [to, setTo] = useState(0);
   const [amount, setAmount] = useState("2");
+  const [useToken, setUseToken] = useState(false);
   const [state, setState] = useState<{ busy?: boolean; error?: string; paid?: string }>({});
 
   const address = allowlist[to];
   const lovelace = toLovelace(amount);
-  const overCap = ada(BigInt(vault?.dailyCapLovelace ?? "0") + 1_000_000n).replaceAll(",", "");
+  const token = vault?.token;
+  const unit = useToken && token ? token.ticker : "ADA";
+  const cap = useToken && token ? token.dailyCap : vault?.dailyCapLovelace;
+  const overCap = ada(BigInt(cap ?? "0") + 1_000_000n).replaceAll(",", "");
 
   return (
     <form
@@ -23,7 +27,7 @@ export function QuickPay() {
         e.preventDefault();
         if (!address || !lovelace) return;
         setState({ busy: true });
-        const error = await payNow(address, lovelace.toString());
+        const error = await payNow(address, lovelace.toString(), useToken && token ? "token" : undefined);
         setState(error ? { error } : { paid: amount });
       }}
     >
@@ -36,7 +40,16 @@ export function QuickPay() {
           </button>
         ))}
       </div>
-      <label htmlFor="quick-amount">Amount (ADA)</label>
+      {token && (
+        <>
+          <label>Currency</label>
+          <div className="choices">
+            <button type="button" aria-pressed={!useToken} onClick={() => { setUseToken(false); setState({}); }}>ADA</button>
+            <button type="button" aria-pressed={useToken} onClick={() => { setUseToken(true); setState({}); }}>{token.ticker} (test token)</button>
+          </div>
+        </>
+      )}
+      <label htmlFor="quick-amount">Amount ({unit})</label>
       <div className="choices">
         {["1", "2", "5"].map((a) => (
           <button type="button" key={a} aria-pressed={amount === a} onClick={() => { setAmount(a); setState({}); }}>{a}</button>
@@ -46,8 +59,8 @@ export function QuickPay() {
       </div>
       <button className="btn" disabled={!address || !lovelace || state.busy}>{state.busy ? "Confirming on chain…" : "Send payment →"}</button>
       <div aria-live="polite">
-        {state.error && <p className="result no">✕ Refused: {state.error.replace(/(\d+) lovelace/, (_, n: string) => `${ada(n)} ADA`)}</p>}
-        {state.paid && <p className="result yes">✓ {state.paid} ADA paid and confirmed.</p>}
+        {state.error && <p className="result no">✕ Refused: {state.error.replace(/(\d+) lovelace/, (_, n: string) => `${ada(n)} ADA`).replace(/(\d+) token units/, (_, n: string) => `${ada(n)} ${unit}`)}</p>}
+        {state.paid && <p className="result yes">✓ {state.paid} {unit} paid and confirmed.</p>}
       </div>
     </form>
   );

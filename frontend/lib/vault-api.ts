@@ -16,6 +16,9 @@ export type VaultState = {
   expired?: boolean;
   paused?: boolean;
   allowlistMatchesChain?: boolean;
+  feesDueLovelace?: string;
+  feeBps?: number;
+  token?: { unit: string; ticker: string; balance: string; dailyCap: string; spentToday: string; remainingToday: string; feesDue: string };
 };
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string };
@@ -33,12 +36,12 @@ async function call<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> 
 
 export const getVault = () => call<VaultState>("/vault");
 export const getAllowlist = () => call<{ recipients: string[] }>("/allowlist");
-export const pay = (recipient: string, lovelace: string) =>
+export const pay = (recipient: string, lovelace: string, asset?: "token") =>
   call<{ txHash: string; paidLovelace: string; recipient: string; remainingTodayLovelace: string }>("/pay", {
     method: "POST",
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${process.env.VAULT_API_KEY ?? ""}`,
     },
-    body: JSON.stringify({ recipient, lovelace }),
+    body: JSON.stringify({ recipient, lovelace, asset }),
   });

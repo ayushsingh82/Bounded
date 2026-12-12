@@ -42,9 +42,26 @@ export default function Overview() {
           <p className="legend">
             <span>{ada(v.spentTodayLovelace)} of {ada(v.dailyCapLovelace)} ADA spent</span>
             <span>Resets in <ResetIn /></span>
+            {v.feeBps !== undefined && <span>{v.feeBps / 100}% fee · {ada(v.feesDueLovelace)} ADA owed</span>}
           </p>
         </div>
       </div>
+
+      {v.token && (
+        <div className="allowance card">
+          <div>
+            <p className="mute">Left today in {v.token.ticker} <span className="badge">test token</span></p>
+            <p className="amount">{ada(v.token.remainingToday)} <small>{v.token.ticker}</small></p>
+          </div>
+          <div className="grow">
+            <p className="legend">
+              <span>{ada(v.token.spentToday)} of {ada(v.token.dailyCap)} spent today</span>
+              <span>{ada(v.token.balance)} {v.token.ticker} in the vault</span>
+              <span>{ada(v.token.feesDue)} {v.token.ticker} fee owed</span>
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="kpis">
         <div className="kpi"><Icon name="lock" /><div className="v">{ada(v.lovelace)}</div><div className="l">ADA in the vault</div></div>

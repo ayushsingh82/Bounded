@@ -87,6 +87,8 @@
 .rule:hover { border-color: #55e39b; transform: translateY(-4px); }
 .rule h4 { margin: 22px 14px 0; }
 .rule p { margin: 6px 14px 0; }
+.collector { margin-top: 18px; color: var(--soft); font-size: 13px; }
+.collector a { color: #55e39b; font-family: var(--mono); word-break: break-all; }
 .viz { display: flex; flex-direction: column; justify-content: center; height: 148px; padding: 0 20px; background: #0b100e; }
 .viz .big { margin: 0 0 14px; font: 700 40px/1 var(--display); color: #55e39b; }
 .viz .big small { font: 500 13px var(--sans); color: var(--soft); }

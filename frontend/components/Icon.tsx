@@ -8,6 +8,7 @@ const PATHS: Record<string, string> = {
   clock: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l4 2",
   pause: "M8 5v14M16 5v14",
   lock: "M6 11h12v10H6zM8.500 11V7a3.500 3.500 0 017 0v4",
+  market: "M4 9l1.5-5h13L20 9M4 9h16M4 9v11h16V9M9 20v-6h6v6",
   key: "M14 10a4 4 0 11-8 0 4 4 0 018 0zM13 13l7 7M17 17l2-2",
 };
 

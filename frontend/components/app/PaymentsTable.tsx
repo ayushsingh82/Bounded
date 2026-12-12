@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 
-import type { Payment } from "@/components/app/VaultContext";
+import { useExplorer, type Payment } from "@/components/app/VaultContext";
 import { ada, short } from "@/lib/format";
 
-const explorer = process.env.NEXT_PUBLIC_EXPLORER_TX_URL;
-
 export function PaymentsTable({ rows }: { rows: Payment[] }) {
+  const explorer = useExplorer();
   if (rows.length === 0) {
     return (
       <div className="empty">
@@ -23,7 +22,7 @@ export function PaymentsTable({ rows }: { rows: Payment[] }) {
         <tbody>
           {rows.map((p) => (
             <tr key={p.tx}>
-              <td>{ada(p.lovelace)} ADA</td>
+              <td>{ada(p.lovelace)} {p.ticker ?? "ADA"}</td>
               <td className="mono">{short(p.to, 16, 8)}</td>
               <td className="mono">
                 {explorer ? <a href={`${explorer}${p.tx}`} target="_blank" rel="noreferrer">{short(p.tx, 10, 8)} ↗</a> : short(p.tx, 10, 8)}

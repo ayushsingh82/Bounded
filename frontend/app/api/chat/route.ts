@@ -1,9 +1,12 @@
+import { denied } from "@/lib/access";
 import { runAgent, type ChatTurn } from "@/lib/agent";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // a payment waits for the chain to confirm
 
 export async function POST(req: Request) {
+  const no = denied(req);
+  if (no) return no;
   const body = (await req.json().catch(() => null)) as { messages?: ChatTurn[] } | null;
   const messages = (body?.messages ?? []).filter(
     (m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.length > 0,

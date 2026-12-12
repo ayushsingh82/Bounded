@@ -4,26 +4,33 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 
 import type { ToolCall } from "@/components/ToolCard";
 import type { AgentEvent } from "@/lib/agent";
+import { spendFetch } from "@/lib/spend-fetch";
 import type { VaultState } from "@/lib/vault-api";
 
 export type Block = { kind: "text"; text: string } | { kind: "tool"; call: ToolCall };
 export type Msg = { role: "user"; text: string } | { role: "assistant"; blocks: Block[] };
-export type Payment = { tx: string; to: string; lovelace: string; at: number };
+/** `lovelace` is in the smallest unit; `ticker` is set for token payments. */
+export type Payment = { tx: string; to: string; lovelace: string; at: number; ticker?: string };
 
 type Ctx = {
   vault?: VaultState;
   allowlist: string[];
   error?: string;
   payments: Payment[];
+  record: (p: Payment) => void;
   msgs: Msg[];
   busy: boolean;
   mode?: "claude" | "demo";
   send: (text: string) => Promise<void>;
-  payNow: (recipient: string, lovelace: string) => Promise<string | undefined>;
+  payNow: (recipient: string, lovelace: string, asset?: "token") => Promise<string | undefined>;
 };
 
 const VaultCtx = createContext<Ctx | null>(null);
 export const useVault = () => useContext(VaultCtx)!;
+
+/** Where to link transactions. Devnet ones have no public explorer. */
+export const useExplorer = () =>
+  useVault().vault?.network === "preprod" ? "https://preprod.cardanoscan.io/transaction/" : undefined;
 
 const STORE = "bounded.payments";
 
@@ -104,7 +111,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     const calls = new Map<string, unknown>(); // pay inputs, to record confirmed payments
     try {
-      const res = await fetch("/api/chat", {
+      const res = await spendFetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -146,16 +153,16 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   };
 
   /** Direct payment from the Recipients page. Returns the refusal reason, if any. */
-  const payNow = async (recipient: string, lovelace: string) => {
+  const payNow = async (recipient: string, lovelace: string, asset?: "token") => {
     try {
-      const r = await fetch("/api/pay", {
+      const r = await spendFetch("/api/pay", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ recipient, lovelace }),
+        body: JSON.stringify({ recipient, lovelace, asset }),
       });
       const body = await r.json();
       if (!r.ok) return String(body.error ?? "payment failed");
-      record({ tx: body.txHash, to: recipient, lovelace, at: Date.now() });
+      record({ tx: body.txHash, to: recipient, lovelace, at: Date.now(), ticker: asset ? vault?.token?.ticker : undefined });
       return undefined;
     } catch {
       return "payment failed: no response";
@@ -165,7 +172,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <VaultCtx.Provider value={{ vault, allowlist, error, payments, msgs, busy, mode, send, payNow }}>
+    <VaultCtx.Provider value={{ vault, allowlist, error, payments, record, msgs, busy, mode, send, payNow }}>
       {children}
     </VaultCtx.Provider>
   );

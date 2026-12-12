@@ -14,6 +14,9 @@ const NAV = [
   ["/dashboard/agent", "Agent", "chat"],
   ["/dashboard/recipients", "Recipients", "users"],
   ["/dashboard/payments", "Payments", "list"],
+  ["/dashboard/market", "Marketplace", "market"],
+  ["/dashboard/vault", "My vault", "key"],
+  ["/dashboard/merchant", "Merchant", "gauge"],
 ] as const;
 
 export function Shell({ children }: { children: ReactNode }) {

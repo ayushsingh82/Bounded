@@ -9,7 +9,7 @@ import { PaymentDemo } from "@/components/PaymentDemo";
 import { Reveal } from "@/components/Reveal";
 import "./landing.css";
 
-const NAV = [["how", "How it works"], ["rules", "Rules"], ["safety", "Safety"], ["faq", "FAQ"]];
+const NAV = [["how", "How it works"], ["rules", "Rules"], ["fee", "Fee"], ["safety", "Safety"], ["faq", "FAQ"]];
 
 const STEPS = [
   ["Owner creates a vault", "Lock ADA and choose the daily cap, the allowed recipients and the expiry."],
@@ -34,7 +34,19 @@ const ATTACKS = [
   ["The server is compromised", "It only holds the agent key. The owner key never touches it.", "Owner safe"],
 ];
 
+/** Same collector as FEE in lib/onchain/vault.ts. */
+const COLLECTOR = "addr_test1qz9qd6lw9er0vqxcftacxdyr97lg3r90t4ujlhuxzpnurv260pdl9tryjup6xhq6tdxzpjr93aw29kyeyn72pdgj7wlshp9lqz";
+
+/** [big number, its unit, title, text] */
+const FEES = [
+  ["1%", "per agent payment", "One simple fee", "Pay 100 ADA and 1 ADA is recorded as fee. Creating, changing and withdrawing have no Bounded fee."],
+  ["1 ADA", "before payout", "Collected in one go", "Cardano cannot send tiny amounts, so the vault records what it owes and pays once the total reaches 1 ADA (or 1 token in a stablecoin vault)."],
+  ["0", "hidden charges", "Enforced on chain", "The contract fixes the rate and the collector. The agent cannot skip the fee, and nobody can take more than is owed."],
+];
+
 const FAQ = [
+  ["Can it pay in a stablecoin?", "A vault can hold any one Cardano native token, with the same limits. The demo on preprod uses tUSD, a test token we mint ourselves, not a real stablecoin."],
+  ["What does it cost?", "1% of each agent payment, plus the normal Cardano network fee. An unpaid total under 1 ADA is not collected when you close the vault."],
   ["What is the most I can lose?", "One daily cap for each day until you revoke the key or the vault expires, and only to addresses you approved."],
   ["Does the AI decide what is allowed?", "No. The rules are in an Aiken validator. The agent can only ask."],
   ["Is it audited or live on a public network?", "It is a hackathon prototype, deployed to the preprod test network. It is not audited and not on mainnet."],
@@ -110,7 +122,7 @@ export default function Landing() {
         <section className="panel hero">
           <span className="chip"><BuiltOn white /></span>
           <h1>A budget for your agent<span>, not your wallet.</span></h1>
-          <p className="lead">A Cardano smart-contract vault with a daily limit and approved recipients. The chain enforces them, even if the agent is wrong or hacked.</p>
+          <p className="lead">A Cardano smart-contract vault for ADA or tokens, with a daily limit and approved recipients. The chain enforces them, even if the agent is wrong or hacked.</p>
           <div className="actions">
             <Link className="pill light" href="/dashboard">Open the dashboard</Link>
             <a className="pill line" href="#how">See how it works</a>
@@ -157,6 +169,20 @@ export default function Landing() {
             <div><span>Request</span><pre>{REQUEST}</pre></div>
             <div><span>Response</span><pre>{RESPONSE}</pre></div>
           </div>
+        </section>
+
+        <section className="block" id="fee">
+          <Head kicker="Fee" title="1% when your agent pays. Nothing else from us." sub="The Cardano network fee is separate and goes to the network." />
+          <div className="rules">
+            {FEES.map(([big, unit, t, d], i) => (
+              <div className="rule" key={t} data-reveal style={delay(i)}>
+                <div className="viz"><p className="big">{big} <small>{unit}</small></p></div>
+                <h4>{t}</h4>
+                <p>{d}</p>
+              </div>
+            ))}
+          </div>
+          <p className="collector">Fee collector on preprod: <a href={`https://preprod.cardanoscan.io/address/${COLLECTOR}`} target="_blank" rel="noreferrer">{COLLECTOR.slice(0, 20)}…{COLLECTOR.slice(-8)} ↗</a></p>
         </section>
 
         <section className="panel paper" id="cardano">

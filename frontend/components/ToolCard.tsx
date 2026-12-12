@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useExplorer } from "@/components/app/VaultContext";
 import { ada, short } from "@/lib/format";
 
 export type ToolCall = {
@@ -31,10 +32,9 @@ function summary(t: ToolCall): string {
   return "";
 }
 
-const explorer = process.env.NEXT_PUBLIC_EXPLORER_TX_URL;
-
 export function ToolCard({ call }: { call: ToolCall }) {
   const [open, setOpen] = useState(false);
+  const explorer = useExplorer();
   const out = (call.output ?? {}) as Record<string, string>;
   return (
     <div className={`tool ${open ? "open" : ""} ${call.status === "refused" ? "refused" : ""}`}>
