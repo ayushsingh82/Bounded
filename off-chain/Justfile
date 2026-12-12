@@ -73,9 +73,20 @@ vault-update *flags: _install
 vault-withdraw: _install
     npx tsx src/vault-cli.ts vault-withdraw
 
+# Fee collector only (TREASURY_MNEMONIC): take fees owed by an owner's vaults.
+vault-collect-fees owner: _install
+    npx tsx src/vault-cli.ts vault-collect-fees {{owner}}
+
 # Run the public agent endpoint (needs AGENT_MNEMONIC, API_KEY, OWNER_KEY_HASH).
 serve: _install
     npx tsx src/server.ts
 
 clean:
     @rm -rf node_modules dist
+
+# A test stablecoin only your key can mint, and a vault that pays in it.
+token-mint ticker amount: _install
+    npx tsx src/vault-cli.ts token-mint {{ticker}} {{amount}}
+
+token-vault-create unit amount cap days allowlist agent: _install
+    npx tsx src/vault-cli.ts token-vault-create {{unit}} {{amount}} {{cap}} {{days}} {{allowlist}} {{agent}}

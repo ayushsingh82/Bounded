@@ -239,12 +239,12 @@ export async function waitForTx(
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
-      if (
+      const seen = async () =>
         (await provider.fetchUTxOs(txHash)).length > 0 &&
         (address === undefined ||
-          (await provider.fetchAddressUTxOs(address)).some((u) => u.input.txHash === txHash))
-      )
-        return;
+          (await provider.fetchAddressUTxOs(address)).some((u) => u.input.txHash === txHash));
+      // A request can hang without ever failing (e.g. after the machine sleeps).
+      if (await Promise.race([seen(), wait(15_000).then(() => false)])) return;
     } catch {
       // not indexed yet
     }

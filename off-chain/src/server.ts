@@ -14,7 +14,7 @@ import {
 } from "./node.js";
 import { allowlistRoot } from "./merkle.js";
 import { ProtocolSettings } from "./settings.js";
-import { remainingToday, VaultContract } from "./vault.js";
+import { remainingToday, unitOf, VaultContract } from "./vault.js";
 
 // The public agent endpoint. An AI agent (or anything holding the API key) asks
 // for a payment; the service builds, signs and submits the vault spend with the
@@ -26,6 +26,8 @@ import { remainingToday, VaultContract } from "./vault.js";
 //   GET  /vault       the vault's limits, what is spent today and what is left
 //   GET  /allowlist   the recipients the agent may pay
 //   POST /pay         { "recipient": "addr...", "lovelace": "2000000" }
+//                     add "asset": "token" to pay from the token vault; the
+//                     amount is then in the token's smallest unit
 //                     needs `Authorization: Bearer <API_KEY>`
 
 export class HttpError extends Error {
@@ -52,7 +54,23 @@ export type VaultState = {
   allowlistRoot?: string;
   allowlistMatchesChain?: boolean;
   utxo?: string;
+  feesDueLovelace?: string;
+  feeBps?: number;
+  /** The same agent's token (stablecoin) vault, if the owner made one. */
+  token?: TokenState;
 };
+
+export type TokenState = {
+  unit: string;
+  ticker: string;
+  balance: string;
+  dailyCap: string;
+  spentToday: string;
+  remainingToday: string;
+  feesDue: string;
+};
+
+export type Asset = "ada" | "token";
 
 export type PayResult = {
   txHash: string;
@@ -65,7 +83,7 @@ export type PayResult = {
 export interface VaultService {
   state(): Promise<VaultState>;
   allowlist(): string[];
-  pay(recipient: string, lovelace: bigint): Promise<PayResult>;
+  pay(recipient: string, lovelace: bigint, asset?: Asset): Promise<PayResult>;
 }
 
 const json = (res: ServerResponse, status: number, body: unknown) => {
@@ -98,7 +116,7 @@ const sameSecret = (given: string, expected: string): boolean => {
 };
 
 /** Parse and validate a POST /pay body. Exported for tests. */
-export function parsePayBody(raw: string): { recipient: string; lovelace: bigint } {
+export function parsePayBody(raw: string): { recipient: string; lovelace: bigint; asset?: Asset } {
   let body: unknown;
   try {
     body = JSON.parse(raw);
@@ -106,7 +124,10 @@ export function parsePayBody(raw: string): { recipient: string; lovelace: bigint
     throw new HttpError(400, "body must be JSON");
   }
   if (typeof body !== "object" || body === null) throw new HttpError(400, "body must be a JSON object");
-  const { recipient, lovelace } = body as Record<string, unknown>;
+  const { recipient, lovelace, asset } = body as Record<string, unknown>;
+  if (asset !== undefined && asset !== "ada" && asset !== "token") {
+    throw new HttpError(400, 'asset must be "ada" or "token"');
+  }
   if (typeof recipient !== "string" || recipient.length === 0 || recipient.length > 120) {
     throw new HttpError(400, "recipient must be a bech32 address string");
   }
@@ -123,7 +144,7 @@ export function parsePayBody(raw: string): { recipient: string; lovelace: bigint
   }
   const amount = BigInt(String(lovelace));
   if (amount <= 0n) throw new HttpError(400, "lovelace must be positive");
-  return { recipient, lovelace: amount };
+  return { recipient, lovelace: amount, ...(asset === "token" && { asset }) };
 }
 
 /** The request handler. `apiKey` guards POST /pay. */
@@ -151,8 +172,8 @@ export function createHandler(service: VaultService, apiKey: string): RequestLis
           if (!auth.startsWith("Bearer ") || !sameSecret(auth.slice(7), apiKey)) {
             throw new HttpError(401, "missing or wrong API key");
           }
-          const { recipient, lovelace } = parsePayBody(await readBody(req));
-          return json(res, 200, await service.pay(recipient, lovelace));
+          const { recipient, lovelace, asset } = parsePayBody(await readBody(req));
+          return json(res, 200, await service.pay(recipient, lovelace, asset));
         }
         default:
           throw new HttpError(404, `no route for ${route}`);
@@ -195,9 +216,25 @@ export function createVaultService(deps: {
     return run;
   };
 
-  const findOurs = async () => {
-    const found = await vault.findVaults({ owner: ownerKeyHash, agent: agentKeyHash });
+  const findOurs = async (asset: Asset = "ada") => {
+    const all = await vault.findVaults({ owner: ownerKeyHash, agent: agentKeyHash });
+    const found = all.filter((v) => (unitOf(v.datum) === "") === (asset === "ada"));
     return found.length === 1 ? found[0]! : undefined;
+  };
+
+  const tokenState = async (now: number): Promise<TokenState | undefined> => {
+    const v = await findOurs("token");
+    if (!v) return;
+    const left = remainingToday(v.datum, now);
+    return {
+      unit: unitOf(v.datum),
+      ticker: Buffer.from(v.datum.assetName, "hex").toString("utf8") || "token",
+      balance: v.amount.toString(),
+      dailyCap: v.datum.dailyCap.toString(),
+      spentToday: (v.datum.dailyCap - left).toString(),
+      remainingToday: left.toString(),
+      feesDue: v.datum.feesDue.toString(),
+    };
   };
 
   return {
@@ -226,14 +263,17 @@ export function createVaultService(deps: {
         expired: BigInt(now) > v.datum.expiry,
         paused: (await settings.read()).paused,
         allowlistRoot: v.datum.allowlistRoot,
+        feesDueLovelace: v.datum.feesDue.toString(),
+        feeBps: Number(vault.fee.bps),
         allowlistMatchesChain: matches,
         utxo: `${v.utxo.input.txHash}#${v.utxo.input.outputIndex}`,
+        token: await tokenState(now),
       };
     },
 
-    pay(recipient, lovelace) {
+    pay(recipient, lovelace, asset) {
       return exclusive(async () => {
-        const v = await findOurs();
+        const v = await findOurs(asset);
         if (!v) throw new HttpError(409, "no vault for this agent (revoked, empty or not created)");
         const allowlist = loadAllowlist();
         if (allowlistRoot(allowlist) !== v.datum.allowlistRoot) {

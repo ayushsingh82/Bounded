@@ -59,3 +59,7 @@ web:
 # Local demo with a fresh vault on a devnet: one command, Ctrl-C to stop.
 demo:
     @bash scripts/demo.sh
+
+# The web app and agent endpoint against preprod. See scripts/preprod.sh.
+frontend:
+    @bash scripts/preprod.sh

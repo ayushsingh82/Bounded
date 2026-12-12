@@ -7,6 +7,7 @@ import {
   type UTxO,
   mConStr0,
   mConStr1,
+  mConStr2,
   referenceInput,
   spend,
   output,
@@ -40,6 +41,23 @@ export const DAY_MS = 86_400_000;
  */
 export const SPEND_TTL_MS = 180_000;
 
+/**
+ * The protocol fee, fixed into the vault script. Changing either value changes
+ * the script address.
+ */
+export const FEE: FeeConfig = {
+  collector: "addr_test1qz9qd6lw9er0vqxcftacxdyr97lg3r90t4ujlhuxzpnurv260pdl9tryjup6xhq6tdxzpjr93aw29kyeyn72pdgj7wlshp9lqz",
+  bps: 100n, // 1%
+};
+
+/** Fees are recorded in the vault and can be paid out from this amount up. */
+export const MIN_FEE_PAYOUT = 1_000_000n;
+
+export type FeeConfig = { collector: string; bps: bigint };
+
+/** ADA locked alongside a token vault; its UTxO cannot exist without some. */
+export const TOKEN_VAULT_LOVELACE = 3_000_000n;
+
 /** The vault's on-chain state (its inline datum). */
 export type VaultDatum = {
   owner: string; // payment key hash, hex
@@ -49,9 +67,16 @@ export type VaultDatum = {
   spent: bigint; // lovelace spent during `windowDay`
   allowlistRoot: string; // hex
   expiry: bigint; // POSIX ms
+  feesDue: bigint; // owed to the fee collector, in the vault's asset
+  assetPolicy: string; // hex; empty means ADA
+  assetName: string; // hex; empty means ADA
 };
 
-export type VaultUtxo = { utxo: UTxO; datum: VaultDatum; lovelace: bigint };
+/** `amount` is how much of the vault's asset it holds; `lovelace` its ADA. */
+export type VaultUtxo = { utxo: UTxO; datum: VaultDatum; lovelace: bigint; amount: bigint };
+
+/** A native token as `policy id + hex asset name`, or "" for ADA. */
+export const unitOf = (d: Pick<VaultDatum, "assetPolicy" | "assetName">): string => d.assetPolicy + d.assetName;
 
 /** What the owner chooses when creating or updating a vault. */
 export type VaultRules = {
@@ -61,6 +86,8 @@ export type VaultRules = {
   allowlist: string[];
   /** POSIX ms after which the agent can no longer spend. */
   expiry: number;
+  /** Native token the vault pays in (policy id + hex name). Leave out for ADA. Fixed once created. */
+  unit?: string;
 };
 
 export const utcDay = (ms: number): bigint => BigInt(Math.floor(ms / DAY_MS));
@@ -68,7 +95,7 @@ export const utcDay = (ms: number): bigint => BigInt(Math.floor(ms / DAY_MS));
 // ------------------------------- encoding ------------------------------------
 
 export function encodeDatum(d: VaultDatum): Data {
-  return mConStr0([d.owner, d.agent, d.dailyCap, d.windowDay, d.spent, d.allowlistRoot, d.expiry]);
+  return mConStr0([d.owner, d.agent, d.dailyCap, d.windowDay, d.spent, d.allowlistRoot, d.expiry, d.feesDue, d.assetPolicy, d.assetName]);
 }
 
 type PlutusJson = {
@@ -91,7 +118,7 @@ export function decodeDatum(cbor: string): VaultDatum {
     if (v === undefined) throw new Error(`Vault datum field ${i} is not an integer`);
     return BigInt(v);
   };
-  if (f.length !== 7) throw new Error("Not a vault datum (expected 7 fields)");
+  if (f.length !== 10) throw new Error("Not a vault datum (expected 10 fields)");
   return {
     owner: bytes(0),
     agent: bytes(1),
@@ -100,6 +127,9 @@ export function decodeDatum(cbor: string): VaultDatum {
     spent: int(4),
     allowlistRoot: bytes(5),
     expiry: int(6),
+    feesDue: int(7),
+    assetPolicy: bytes(8),
+    assetName: bytes(9),
   };
 }
 
@@ -113,6 +143,9 @@ export const agentSpendRedeemer = (recipient: string, amount: bigint, proof: Pro
 /** Redeemer `OwnerAction`. */
 export const ownerRedeemer = (): Data => mConStr1([]);
 
+/** Redeemer `CollectFees`. */
+export const collectRedeemer = (): Data => mConStr2([]);
+
 // ------------------------------- pure rules ----------------------------------
 
 export type SpendPlan =
@@ -125,10 +158,11 @@ export type SpendPlan =
  */
 export function planSpend(
   datum: VaultDatum,
-  vaultLovelace: bigint,
+  held: bigint,
   recipientInAllowlist: boolean,
   amount: bigint,
   now: number,
+  feeBps: bigint = FEE.bps,
 ): SpendPlan {
   if (amount <= 0n) return { ok: false, reason: "amount must be positive" };
   if (!recipientInAllowlist) return { ok: false, reason: "recipient is not on the allowlist" };
@@ -140,11 +174,12 @@ export function planSpend(
   if (before + amount > datum.dailyCap) {
     return {
       ok: false,
-      reason: `over the daily cap: ${datum.dailyCap - before} lovelace left today`,
+      reason: `over the daily cap: ${datum.dailyCap - before} ${unitOf(datum) ? "token units" : "lovelace"} left today`,
     };
   }
-  if (amount > vaultLovelace) return { ok: false, reason: "the vault holds less than that" };
-  return { ok: true, day, next: { ...datum, windowDay: day, spent: before + amount } };
+  const feesDue = datum.feesDue + (amount * feeBps) / 10_000n;
+  if (held - amount < feesDue) return { ok: false, reason: "the vault holds less than that plus the fees it owes" };
+  return { ok: true, day, next: { ...datum, windowDay: day, spent: before + amount, feesDue } };
 }
 
 /** Lovelace still spendable today. */
@@ -163,8 +198,17 @@ function vaultCompiledCode(): string {
   return findValidator(bundledBlueprint, "vault.spend");
 }
 
-const lovelaceOf = (utxo: UTxO): bigint =>
-  BigInt(utxo.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0");
+const quantityOf = (utxo: UTxO, unit: string): bigint =>
+  BigInt(utxo.output.amount.find((a) => a.unit === (unit || "lovelace"))?.quantity ?? "0");
+
+/** An output of `amount` of the vault's asset. Without `lovelace`, a token output gets the minimum ADA. */
+const assetValue = (unit: string, amount: bigint, lovelace?: bigint): { lovelace?: bigint } & Record<string, bigint> => {
+  if (!unit) return { lovelace: amount };
+  const value: Record<string, bigint> = {};
+  if (lovelace !== undefined) value.lovelace = lovelace;
+  if (amount > 0n) value[unit] = amount;
+  return value;
+};
 
 export type VaultContractInput = {
   provider: VaultProvider;
@@ -173,6 +217,8 @@ export type VaultContractInput = {
   wallet: TxWallet;
   /** The Settings instance whose `pause_protocol` flag freezes agent spends. */
   settings: SettingsRef;
+  /** Defaults to the published protocol fee. */
+  fee?: FeeConfig;
 };
 
 export class VaultContract {
@@ -181,16 +227,22 @@ export class VaultContract {
   private readonly settings: SettingsRef;
   private readonly builder: TxBuilder;
   private readonly code: string;
+  readonly fee: FeeConfig;
+  private readonly collectorKeyHash: string;
 
   constructor(input: VaultContractInput) {
     this.provider = input.provider;
     this.wallet = input.wallet;
     this.settings = input.settings;
     this.builder = new TxBuilder({ network: input.network, provider: input.provider });
-    this.code = applyParamsToScript(
-      vaultCompiledCode(),
-      [input.settings.policyId, input.settings.tokenName],
-    );
+    this.fee = input.fee ?? FEE;
+    this.collectorKeyHash = deserializeAddress(this.fee.collector).pubKeyHash;
+    this.code = applyParamsToScript(vaultCompiledCode(), [
+      input.settings.policyId,
+      input.settings.tokenName,
+      this.collectorKeyHash,
+      this.fee.bps,
+    ]);
   }
 
   /** The parameterised vault script and its address. */
@@ -215,7 +267,7 @@ export class VaultContract {
       }
       if (filter.owner && datum.owner !== filter.owner) continue;
       if (filter.agent && datum.agent !== filter.agent) continue;
-      found.push({ utxo, datum, lovelace: lovelaceOf(utxo) });
+      found.push({ utxo, datum, lovelace: quantityOf(utxo, ""), amount: quantityOf(utxo, unitOf(datum)) });
     }
     return found;
   }
@@ -227,8 +279,9 @@ export class VaultContract {
     return pubKeyHash;
   }
 
-  /** Create a vault: lock `lovelace` with the owner's rules. The wallet is the owner. */
-  async create(rules: VaultRules, lovelace: bigint, now?: number): Promise<BuiltTx> {
+  /** Create a vault: lock `amount` of its asset with the owner's rules. The wallet is the owner. */
+  async create(rules: VaultRules, amount: bigint, now?: number): Promise<BuiltTx> {
+    const unit = rules.unit ?? "";
     const t = now ?? (await chainTime(this.provider));
     const datum: VaultDatum = {
       owner: await this.walletKeyHash(),
@@ -238,12 +291,15 @@ export class VaultContract {
       spent: 0n,
       allowlistRoot: allowlistRoot(rules.allowlist),
       expiry: BigInt(rules.expiry),
+      feesDue: 0n,
+      assetPolicy: unit.slice(0, 56),
+      assetName: unit.slice(56),
     };
     return this.builder.build(
       [
         output({
           address: this.scripts().address,
-          value: { lovelace },
+          value: assetValue(unit, amount, TOKEN_VAULT_LOVELACE),
           datum: { type: "inline", data: encodeDatum(datum) },
           label: "vault",
         }),
@@ -253,7 +309,8 @@ export class VaultContract {
   }
 
   /**
-   * Agent spend: pay `amount` lovelace to an allowlisted `recipient`. The wallet
+   * Agent spend: pay `amount` of the vault's asset to an allowlisted `recipient`.
+   * For a token, the agent wallet also supplies the ADA the output must carry. The wallet
    * must be the agent's. Returns the built, UNSIGNED transaction and the vault's
    * next datum.
    */
@@ -271,7 +328,7 @@ export class VaultContract {
     } catch {
       proof = undefined;
     }
-    const plan = planSpend(vault.datum, vault.lovelace, proof !== undefined, amount, t);
+    const plan = planSpend(vault.datum, vault.amount, proof !== undefined, amount, t, this.fee.bps);
     if (!plan.ok || proof === undefined) {
       throw new Error(plan.ok ? "recipient is not on the allowlist" : plan.reason);
     }
@@ -291,11 +348,11 @@ export class VaultContract {
         referenceInput({ utxo: settingsUtxo, label: "settings" }),
         output({
           address: vault.utxo.output.address,
-          value: { lovelace: vault.lovelace - amount },
+          value: assetValue(unitOf(vault.datum), vault.amount - amount, vault.lovelace),
           datum: { type: "inline", data: encodeDatum(plan.next) },
           label: "vault-next",
         }),
-        output({ address: recipient, value: { lovelace: amount }, label: "recipient" }),
+        output({ address: recipient, value: assetValue(unitOf(vault.datum), amount), label: "recipient" }),
         guard.pubKey({ keyHash: vault.datum.agent }),
         validity({ from: t, until: Math.min(t + SPEND_TTL_MS, Number(vault.datum.expiry)) }),
       ],
@@ -304,7 +361,7 @@ export class VaultContract {
     return { built, next: plan.next };
   }
 
-  /** Owner: take everything out of the vault. Works while paused and after expiry. */
+  /** Owner: take everything out of the vault. Works while paused and after expiry. Pays fees owed. */
   async ownerWithdraw(vault: VaultUtxo): Promise<BuiltTx> {
     return this.builder.build(
       [
@@ -314,7 +371,34 @@ export class VaultContract {
           redeemer: { data: ownerRedeemer() },
           label: "vault",
         }),
+        ...(vault.datum.feesDue >= MIN_FEE_PAYOUT
+          ? [output({ address: this.fee.collector, value: assetValue(unitOf(vault.datum), vault.datum.feesDue), label: "fee" })]
+          : []),
         guard.pubKey({ keyHash: vault.datum.owner }),
+      ],
+      { payer: this.wallet },
+    );
+  }
+
+  /** Fee collector: take what the vault owes. The wallet must be the collector's. */
+  async collectFees(vault: VaultUtxo): Promise<BuiltTx> {
+    const { feesDue } = vault.datum;
+    if (feesDue < MIN_FEE_PAYOUT) throw new Error(`Only ${feesDue} lovelace owed; payout starts at ${MIN_FEE_PAYOUT}`);
+    return this.builder.build(
+      [
+        spend.plutus({
+          utxo: vault.utxo,
+          script: { code: this.code, version: LANGUAGE_VERSION },
+          redeemer: { data: collectRedeemer() },
+          label: "vault",
+        }),
+        output({
+          address: vault.utxo.output.address,
+          value: assetValue(unitOf(vault.datum), vault.amount - feesDue, vault.lovelace),
+          datum: { type: "inline", data: encodeDatum({ ...vault.datum, feesDue: 0n }) },
+          label: "vault-next",
+        }),
+        guard.pubKey({ keyHash: this.collectorKeyHash }),
       ],
       { payer: this.wallet },
     );
@@ -351,7 +435,7 @@ export class VaultContract {
         }),
         output({
           address: vault.utxo.output.address,
-          value: { lovelace: vault.lovelace },
+          value: assetValue(unitOf(vault.datum), vault.amount, vault.lovelace),
           datum: { type: "inline", data: encodeDatum(next) },
           label: "vault-next",
         }),

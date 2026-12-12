@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { deserializeAddress } from "@meshsdk/core";
+import { deserializeAddress, ForgeScript, mint, resolveScriptHash, TxBuilder } from "@meshsdk/core";
 
 import { hasBundledBlueprint } from "./chain.js";
 import {
@@ -13,7 +13,7 @@ import {
 } from "./node.js";
 import { allowlistRoot } from "./merkle.js";
 import { ProtocolSettings } from "./settings.js";
-import { DAY_MS, remainingToday, VaultContract } from "./vault.js";
+import { DAY_MS, MIN_FEE_PAYOUT, remainingToday, unitOf, VaultContract } from "./vault.js";
 
 // Owner commands for the agent vault. They sign with MNEMONIC (the OWNER's
 // wallet), which is never given to the HTTP endpoint.
@@ -21,9 +21,12 @@ import { DAY_MS, remainingToday, VaultContract } from "./vault.js";
 //   vault-owner-key                         print the owner's key hash
 //   vault-agent-key                         print the agent's key hash (from AGENT_MNEMONIC)
 //   vault-create <ada> <cap-ada/day> <days> <allowlist.json> <agent-key-hash>
+//   token-mint <ticker> <amount>            mint a TEST token only your key can mint
+//   token-vault-create <unit> <amount> <cap/day> <days> <allowlist.json> <agent-key-hash>
 //   vault-status
 //   vault-update [--cap <ada>] [--days <n>] [--allowlist <file>] [--agent <key-hash>]
-//   vault-withdraw
+//   vault-withdraw                          (add --token to update or withdraw the token vault)
+//   vault-collect-fees <owner-key-hash>     signs with TREASURY_MNEMONIC, the fee collector
 //
 // `<allowlist.json>` is a JSON array of bech32 recipient addresses.
 
@@ -55,7 +58,7 @@ async function setup() {
   const settings = new ProtocolSettings({ provider, wallet, network, deployment });
   const vault = new VaultContract({ provider, network, wallet, settings: settings.ref });
   const keyHash = deserializeAddress(address).pubKeyHash;
-  return { provider, wallet, vault, settings, keyHash };
+  return { provider, wallet, vault, settings, keyHash, network };
 }
 
 async function submit(
@@ -112,6 +115,40 @@ async function main(): Promise<void> {
       console.log(`allowlist root: ${allowlistRoot(allowlist)}`);
       return;
     }
+    case "token-mint": {
+      const [ticker, amount] = args;
+      if (!ticker || !amount) throw new Error("usage: token-mint <ticker> <amount>");
+      const { provider, wallet, network } = await setup();
+      const address = await wallet.getChangeAddress();
+      const script = ForgeScript.withOneSignature(address);
+      const name = Buffer.from(ticker, "utf8").toString("hex");
+      // Six decimals, like most stablecoins.
+      const built = await new TxBuilder({ network, provider }).build(
+        [mint.native({ script, assets: { [name]: adaToLovelace(amount) } })],
+        { payer: wallet },
+      );
+      console.log(`minted: ${await submit(provider, built)}`);
+      console.log(`unit: ${resolveScriptHash(script)}${name}`);
+      return;
+    }
+    case "token-vault-create": {
+      const [unit, amount, cap, days, file, agent] = args;
+      if (!unit || !amount || !cap || !days || !file || !agent) {
+        throw new Error("usage: token-vault-create <unit> <amount> <cap-per-day> <days> <allowlist.json> <agent-key-hash>");
+      }
+      if (!/^[0-9a-f]{56,120}$/.test(unit)) throw new Error("unit is the policy id followed by the hex asset name");
+      if (!/^[0-9a-f]{56}$/.test(agent)) throw new Error("agent key hash must be 56 hex characters");
+      const { provider, vault } = await setup();
+      const hash = await submit(
+        provider,
+        await vault.create(
+          { unit, agentKeyHash: agent, dailyCap: adaToLovelace(cap), allowlist: loadAllowlist(file), expiry: Date.now() + Number(days) * DAY_MS },
+          adaToLovelace(amount),
+        ),
+      );
+      console.log(`token vault created: ${hash}`);
+      return;
+    }
     case "vault-status": {
       const { vault, keyHash, settings } = await setup();
       const vaults = await vault.findVaults({ owner: keyHash });
@@ -119,18 +156,25 @@ async function main(): Promise<void> {
       console.log(`paused: ${(await settings.read()).paused}`);
       if (vaults.length === 0) return console.log("no vault owned by this wallet");
       for (const v of vaults) {
+        if (unitOf(v.datum)) {
+          console.log(
+            `- ${v.utxo.input.txHash}#${v.utxo.input.outputIndex}: token ${unitOf(v.datum)}, holds ${Number(v.amount) / 1e6}, ` +
+              `cap ${Number(v.datum.dailyCap) / 1e6}/day, left today ${Number(remainingToday(v.datum, Date.now())) / 1e6}, fees owed ${Number(v.datum.feesDue) / 1e6}`,
+          );
+          continue;
+        }
         console.log(
           `- ${v.utxo.input.txHash}#${v.utxo.input.outputIndex}: ${fmt(v.lovelace)}, ` +
             `cap ${fmt(v.datum.dailyCap)}/day, left today ${fmt(remainingToday(v.datum, Date.now()))}, ` +
-            `agent ${v.datum.agent}, expires ${new Date(Number(v.datum.expiry)).toISOString()}`,
+            `fees owed ${fmt(v.datum.feesDue)}, agent ${v.datum.agent}, expires ${new Date(Number(v.datum.expiry)).toISOString()}`,
         );
       }
       return;
     }
     case "vault-update": {
       const { provider, vault, keyHash } = await setup();
-      const [current, ...extra] = await vault.findVaults({ owner: keyHash });
-      if (!current || extra.length > 0) throw new Error("expected exactly one vault for this owner");
+      const [current, ...extra] = (await vault.findVaults({ owner: keyHash })).filter((v) => (unitOf(v.datum) !== "") === args.includes("--token"));
+      if (!current || extra.length > 0) throw new Error("expected exactly one such vault (add --token for the token vault)");
       const cap = flag(args, "--cap");
       const days = flag(args, "--days");
       const file = flag(args, "--allowlist");
@@ -149,13 +193,27 @@ async function main(): Promise<void> {
     }
     case "vault-withdraw": {
       const { provider, vault, keyHash } = await setup();
-      const [current, ...extra] = await vault.findVaults({ owner: keyHash });
-      if (!current || extra.length > 0) throw new Error("expected exactly one vault for this owner");
+      const [current, ...extra] = (await vault.findVaults({ owner: keyHash })).filter((v) => (unitOf(v.datum) !== "") === args.includes("--token"));
+      if (!current || extra.length > 0) throw new Error("expected exactly one such vault (add --token for the token vault)");
       return console.log(`withdrawn ${fmt(current.lovelace)}: ${await submit(provider, await vault.ownerWithdraw(current))}`);
+    }
+    case "vault-collect-fees": {
+      const [owner] = args;
+      if (!owner) throw new Error("usage: vault-collect-fees <owner-key-hash>");
+      process.env.MNEMONIC = (process.env.TREASURY_MNEMONIC ?? "").trim();
+      if (!process.env.MNEMONIC) throw new Error("Set TREASURY_MNEMONIC");
+      const { provider, vault } = await setup();
+      const due = (await vault.findVaults({ owner })).filter((v) => v.datum.feesDue >= MIN_FEE_PAYOUT);
+      if (due.length === 0) return console.log("no vault owes a payable fee");
+      for (const v of due) {
+        const what = unitOf(v.datum) ? `${Number(v.datum.feesDue) / 1e6} token` : fmt(v.datum.feesDue);
+        console.log(`collected ${what}: ${await submit(provider, await vault.collectFees(v))}`);
+      }
+      return;
     }
     default:
       throw new Error(
-        "commands: vault-owner-key | vault-agent-key | vault-create | vault-status | vault-update | vault-withdraw",
+        "commands: vault-owner-key | vault-agent-key | vault-create | vault-status | vault-update | vault-withdraw | vault-collect-fees",
       );
   }
 }
