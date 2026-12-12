@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><title>Bounded · pitch</title>
+<style>
+@page { size: A4; margin: 13mm; }
+body { font: 11.8px/1.45 -apple-system, "Segoe UI", sans-serif; color: #0f1f17; margin: 0; }
+h1 { font-size: 34px; margin: 0; letter-spacing: -1px; } h1 span { color: #067a46; }
+h2 { font-size: 16px; color: #067a46; margin: 14px 0 4px; }
+p { margin: 6px 0; } ul { margin: 6px 0; padding-left: 18px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0; } td, th { border: 1px dashed #9cc5ae; padding: 7px 9px; text-align: left; vertical-align: top; }
+.lead { font-size: 15px; } .note { color: #66756d; font-size: 11.5px; }
+</style>
+<h1>Bounded<span>.</span></h1>
+<p class="lead">A budget for your AI agent, not your wallet. A Cardano vault that limits what an agent can spend.</p>
+<h2>Problem</h2>
+<p>Agents are starting to pay for data, compute and services. Today that means handing them a private key, so one bug, prompt injection or leak can empty the wallet.</p>
+<h2>Solution</h2>
+<p>The owner locks funds in a vault with a daily cap, an allowlist, an expiry and a pause switch. An Aiken validator enforces the rules; the server and the AI cannot override them.</p>
+<h2>What works today (Cardano preprod)</h2>
+<ul>
+<li>Vault created and paid from; the validator rejects over-cap and off-list payments.</li>
+<li>Web app with wallet connect (create, change, withdraw), agent chat and a pay-per-call API marketplace.</li>
+<li>Agent endpoint with API key, owner command line, and 63 contract checks.</li>
+<li>A 1% protocol fee enforced by the contract, already collected on preprod.</li>
+<li>Token (stablecoin) vaults, demonstrated with our own test token, and a merchant dashboard with a paid tier.</li>
+</ul>
+<h2>Who it is for</h2>
+<p>Teams running agents that spend money, and API providers that want to be paid per call by those agents.</p>
+<h2>How it could make money</h2>
+<table><tr><th>Revenue</th><th>Who pays</th><th>For what</th></tr>
+<tr><td>Protocol fee, 1% (built)</td><td>Vault owners</td><td>Every agent payment; recorded in the vault, paid out from 1 ADA up</td></tr>
+<tr><td>Merchant Pro (built)</td><td>API providers</td><td>5 ADA a month for sales history, daily revenue and export</td></tr>
+<tr><td>Team subscription</td><td>Companies running agents</td><td>Hosted endpoint, several vaults, per-agent policies, dashboards and alerts</td></tr>
+<tr><td>Marketplace commission</td><td>API providers</td><td>Listing and settlement for pay-per-call APIs</td></tr></table>
+<p>The fee accumulates rather than being paid each time, because every Cardano output must carry about 1 ADA. Totals under 1 ADA are not collected.</p>
+<h2>Why it can be defended</h2>
+<p>The contract is open. The value is in running it well: monitoring, integrations with agent frameworks and a supply of APIs that accept vault payments.</p>
+<h2>Next steps</h2>
+<ul><li>Audit of the validator and the library it uses.</li><li>Real stablecoins (such as USDCx) on mainnet, after an audit.</li><li>Hosted multi-owner endpoint and third-party marketplace sellers.</li></ul>
+<p class="note">Prototype. Not audited, not on mainnet. No users or revenue yet; nothing here is a measured figure.</p>
