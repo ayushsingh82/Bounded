@@ -1,6 +1,8 @@
-# Bounded
+<p align="center"><img src="docs/logo.svg" width="96" alt="Bounded logo"></p>
 
-**Spending limits for AI agents, enforced on Cardano.**
+<h1 align="center">Bounded</h1>
+
+<p align="center"><strong>Spending limits for AI agents, enforced on Cardano.</strong></p>
 
 Give an AI agent a wallet and you give it all your money. Bounded gives it an *allowance* instead: an "agent vault", a smart-contract wallet where the owner sets a daily cap, a list of recipients the agent may pay, an expiry and a kill switch. The agent can spend inside those rules and nowhere else. A leaked key, a prompt injection or a buggy agent can lose at most one day's cap, only to addresses the owner approved.
 
@@ -29,7 +31,19 @@ Needs `off-chain/.env` (see [`off-chain/.env.example`](off-chain/.env.example): 
 ## Team
 | Name | Role |
 |---|---|
-| _add team members_ | |
+| [@ayushsingh82](https://github.com/ayushsingh82) | Solo: contracts, off-chain code and web app |
+
+## What is new and what is not
+Bounded is a new project, made for this hackathon by one person. Work began on 9 December 2026, before the official start on 10 December at 12:00 UTC, so not all of it was written after that.
+
+| Part | When |
+|---|---|
+| `cardano-init` scaffold, first version of the vault validator and Merkle library, off-chain transactions, endpoint, owner command line, spec and first frontend | **Before the start** (9 and 10 December) |
+| 1% protocol fee, token vaults, API marketplace, **My vault** wallet page, merchant dashboard, preprod deployment and the refusal proof | During the hackathon |
+
+The commit dates in this repository (11 and 12 December) show when code was committed, not when it was first written.
+
+**Open-source components:** [`cardano-init`](https://github.com/input-output-hk/cardano-init) (project template), [ContractsLibrary](https://github.com/input-output-hk/contracts-library) (Settings protocol), the Aiken standard library, [MeshJS](https://meshjs.dev), [`@noble/hashes`](https://github.com/paulmillr/noble-hashes), [Next.js](https://nextjs.org) and [Yaci DevKit](https://devkit.yaci.xyz).
 
 ## How it works
 
@@ -156,8 +170,8 @@ Full detail and invariants: [`spec/vault.md`](spec/vault.md).
 
 ## Why Cardano
 - The eUTxO model makes each spend an isolated, deterministic transaction: its validity is known before it is sent.
-- Validators are small and auditable. The whole policy is one Aiken file with 39 tests.
-- Native multi-asset support leaves room to extend the vault to stablecoins.
+- Validators are small and auditable. The whole policy is one Aiken file with 57 tests.
+- Native multi-asset support lets the same vault hold a stablecoin instead of ADA.
 
 ## Tools used
 | Requirement | How |
