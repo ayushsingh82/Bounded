@@ -188,6 +188,31 @@ a.kpi:hover { border-color: var(--green); border-style: solid; transform: transl
 .chart i { width: 34px; background: #067a46; }
 .chart span { color: var(--mute); }
 
+/* The visitor's own vaults: a dark panel, so it stands apart from the demo vault below. */
+.mine { background: #0b100e; color: #eef5f1; border: 2px solid #55e39b; padding: 18px; margin-bottom: 8px; }
+.mine a { color: #55e39b; }
+.mine header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.mine h3 { display: flex; align-items: center; gap: 10px; font-size: 18px; margin-right: auto; }
+.mine h3 em { font: 700 13px var(--sans); font-style: normal; background: #55e39b; color: #06301d; padding: 1px 8px; }
+.mine header span { font-size: 12.5px; color: #93a69b; text-transform: capitalize; }
+.mine header button { background: transparent; border: 1px dashed rgba(255,255,255,.35); color: #eef5f1; font: 600 12.5px var(--sans); padding: 6px 12px; cursor: pointer; }
+.mine .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.mine article { --tone: #55e39b; border: 1px dashed rgba(255,255,255,.3); border-top: 4px solid var(--tone); padding: 14px 16px; }
+.mine article.token { --tone: #ffc861; }
+.mine article.new { border: 2px solid var(--tone); border-top-width: 4px; background: rgba(85,227,155,.09); animation: newvault 1.4s ease-in-out 3; }
+@keyframes newvault { 50% { box-shadow: 0 0 0 5px rgba(85,227,155,.35); } }
+.mine .kind { display: flex; justify-content: space-between; font: 700 12px var(--sans); text-transform: uppercase; letter-spacing: 1px; color: var(--tone); }
+.mine .kind b { background: var(--tone); color: #06301d; padding: 1px 8px; }
+.mine .left { font: 700 34px/1.2 var(--display); margin: 8px 0; }
+.mine .left small { font: 400 13px var(--sans); color: #93a69b; }
+.mine .bar { height: 6px; background: rgba(255,255,255,.14); margin-bottom: 12px; }
+.mine .bar i { display: block; height: 100%; background: var(--tone); }
+.mine dl { margin: 0; font-size: 13px; }
+.mine dl div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+.mine dt { color: #93a69b; } .mine dd { margin: 0; text-align: right; }
+.mine .none { color: #b9c9c0; }
+.mine footer { margin-top: 14px; font-size: 12.5px; color: #93a69b; }
+
 /* Wallet box in the sidebar */
 .sidewallet { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
 .sidewallet + .asidenote { margin-top: 0; }

@@ -174,7 +174,7 @@ async function* demoAgent(history: ChatTurn[]): AsyncGenerator<AgentEvent> {
   yield {
     type: "text",
     delta:
-      "I'm the built-in demo agent (no Anthropic key is set). Try **status**, **allowlist**, or **pay 2 ada to 1**.",
+      "Try **status**, **allowlist**, or **pay 2 ada to 1**.",
   };
 }
 

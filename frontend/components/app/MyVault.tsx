@@ -96,7 +96,7 @@ export default function MyVault() {
     // connect is recreated on every render; the wallet list is what matters here.
   }, [found]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const send = async (label: string, build: (s: Session) => Promise<BuiltTx>) => {
+  const send = async (label: string, build: (s: Session) => Promise<BuiltTx>, changesVaults = true) => {
     if (!session) return;
     setStatus({ busy: `${label}: check your wallet to sign…` });
     try {
@@ -104,10 +104,14 @@ export default function MyVault() {
       await built.sign();
       await built.submit();
       setStatus({ tx: built.txHash, busy: "Sent. Waiting for the chain, about a minute…" });
-      // Poll until the vault list changes.
+      // Poll until the vault list changes; a mint changes none, so just wait for it to confirm.
       const before = JSON.stringify(vaults?.map((v) => v.utxo.input));
       for (let i = 0; i < 30; i++) {
         await new Promise((r) => setTimeout(r, 6000));
+        if (!changesVaults) {
+          if ((await session.provider.fetchUTxOs(built.txHash).catch(() => [])).length > 0) break;
+          continue;
+        }
         const next = await session.contract.findVaults({ owner: session.owner });
         if (JSON.stringify(next.map((v) => v.utxo.input)) !== before) {
           setVaults(next);
@@ -149,6 +153,7 @@ export default function MyVault() {
         [mint.native({ script: ForgeScript.withOneSignature(s.address), assets: { [TOKEN_NAME]: 1_000_000_000n } })],
         { payer: s.api },
       ),
+      false,
     );
 
   if (!session) {

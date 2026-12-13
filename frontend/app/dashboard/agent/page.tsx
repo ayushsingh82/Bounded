@@ -74,7 +74,6 @@ export default function Agent() {
         />
         <button className="btn" disabled={busy || !input.trim()}>Send</button>
       </form>
-      {mode === "demo" && <div className="banner" style={{ border: 0, borderTop: "1px solid #f6ddb0" }}>Demo agent: no Anthropic key is set, so it understands simple commands only.</div>}
     </div>
   );
 }

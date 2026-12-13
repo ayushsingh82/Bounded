@@ -152,6 +152,13 @@ export type SpendPlan =
   | { ok: true; next: VaultDatum; day: bigint }
   | { ok: false; reason: string };
 
+/** An amount in ADA or whole tokens (both have 6 decimals here), e.g. 8000000 -> "8". */
+const wholeUnits = (v: bigint) => `${v / 1_000_000n}.${String(v % 1_000_000n).padStart(6, "0")}`.replace(/\.?0+$/, "");
+
+/** "ADA", or the vault token's name. */
+const tickerOf = (datum: VaultDatum) =>
+  unitOf(datum) ? Buffer.from(datum.assetName, "hex").toString("utf8") || "tokens" : "ADA";
+
 /**
  * The same checks the validator makes, evaluated off-chain, to give a clear
  * error before a transaction is built. The chain remains the only authority.
@@ -174,7 +181,7 @@ export function planSpend(
   if (before + amount > datum.dailyCap) {
     return {
       ok: false,
-      reason: `over the daily cap: ${datum.dailyCap - before} ${unitOf(datum) ? "token units" : "lovelace"} left today`,
+      reason: `over the daily cap: ${wholeUnits(datum.dailyCap - before)} ${tickerOf(datum)} left today`,
     };
   }
   const feesDue = datum.feesDue + (amount * feeBps) / 10_000n;
