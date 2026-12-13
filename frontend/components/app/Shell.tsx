@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -18,6 +19,9 @@ const NAV = [
   ["/dashboard/vault", "My vault", "key"],
   ["/dashboard/merchant", "Merchant", "gauge"],
 ] as const;
+
+// Wallet code only runs in the browser.
+const SidebarWallet = dynamic(() => import("@/components/app/SidebarWallet"), { ssr: false });
 
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -38,6 +42,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </Link>
           ))}
         </nav>
+        <SidebarWallet />
         <div className="asidenote">
           <p>The agent asks. The contract decides.</p>
           <BuiltOn white />
