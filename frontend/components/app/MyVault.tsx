@@ -16,8 +16,25 @@ const TOKEN_NAME = Array.from(new TextEncoder().encode(TEST_TOKEN), (b) => b.toS
 const testUnit = (address: string) => resolveScriptHash(ForgeScript.withOneSignature(address)) + TOKEN_NAME;
 const label = (unit: string, mine: string) => (!unit ? "ADA" : unit === mine ? TEST_TOKEN : short(unit, 8, 6));
 
-const wallets = (): [string, Cip30][] =>
-  Object.entries((window as unknown as { cardano?: Record<string, Cip30> }).cardano ?? {}).filter(([, w]) => typeof w?.enable === "function" && w.name);
+/** Installed CIP-30 wallets. Some extensions register twice, so one entry per name. */
+const wallets = (): [string, Cip30][] => {
+  const all = Object.entries((window as unknown as { cardano?: Record<string, Cip30> }).cardano ?? {}).filter(([, w]) => typeof w?.enable === "function" && w.name);
+  return all.filter(([, w], i) => all.findIndex(([, x]) => x.name === w.name) === i);
+};
+
+function WalletPicker({ found, active, disabled, pick }: { found: [string, Cip30][]; active?: string; disabled: boolean; pick: (id: string, w: Cip30) => void }) {
+  return (
+    <div className="wallets" role="group" aria-label="Wallets">
+      {found.map(([id, w]) => (
+        <button type="button" key={id} aria-pressed={id === active} disabled={disabled} onClick={() => pick(id, w)}>
+          {/* The wallet's own icon, as the extension provides it (a data URI). */}
+          {w.icon ? <img src={w.icon} alt="" width={28} height={28} /> : <i aria-hidden="true">{w.name.slice(0, 1)}</i>}
+          <span>{w.name}<small>{id === active ? "Connected" : "Connect"}</small></span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 const keyHash = /^[0-9a-f]{56}$/;
 const lines = (text: string) => text.split(/\s+/).filter(Boolean);
@@ -40,8 +57,8 @@ export default function MyVault() {
 
   // Extensions inject themselves a moment after the page loads.
   useEffect(() => {
-    const t = setTimeout(() => setFound(wallets()), 600);
-    return () => clearTimeout(t);
+    const timers = [600, 2500].map((ms) => setTimeout(() => setFound(wallets()), ms));
+    return () => timers.forEach(clearTimeout);
   }, []);
 
   useEffect(() => {
@@ -60,6 +77,7 @@ export default function MyVault() {
       const { changeAddress } = await builder.readPayer(api);
       const owner = deserializeAddress(changeAddress).pubKeyHash;
       const s = { contract: new VaultContract({ provider, network: "preprod", wallet: api, settings: PREPROD_SETTINGS }), owner, wallet: id, api, provider, address: changeAddress };
+      setVaults(undefined);
       setSession(s);
       await refresh(s);
       setStatus({});
@@ -132,7 +150,7 @@ export default function MyVault() {
           {found.length === 0 ? (
             <p className="result no">No Cardano wallet found. Install Eternl or Lace, set it to preprod, then reload.</p>
           ) : (
-            <div className="choices">{found.map(([id, w]) => <button type="button" key={id} onClick={() => connect(id, w)}>{w.name}</button>)}</div>
+            <WalletPicker found={found} disabled={Boolean(status.busy)} pick={connect} />
           )}
           {status.busy && <p className="mute">{status.busy}</p>}
           {status.error && <p className="result no">✕ {status.error}</p>}
@@ -149,6 +167,11 @@ export default function MyVault() {
       {status.busy && <div className="banner">{status.busy}</div>}
       {status.error && <p className="result no">✕ {status.error}</p>}
       {status.tx && explorer && <p className="result yes">✓ <a href={`${explorer}${status.tx}`} target="_blank" rel="noreferrer">View transaction {short(status.tx, 8, 8)} ↗</a></p>}
+
+      <div className="card">
+        <h3>Wallet <span className="mute">preprod only · pick another to switch</span></h3>
+        <div className="in"><WalletPicker found={found} active={session.wallet} disabled={busy} pick={connect} /></div>
+      </div>
 
       <div className="card">
         <h3>Your vaults <span className="mute">owner {short(session.owner, 8, 6)}</span></h3>

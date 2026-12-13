@@ -1,0 +1,257 @@
+<!doctype html><meta charset="utf-8"><title>Bounded · business pitch</title><base target="_blank">
+<style>
+@page { size: 297mm 167mm; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font: 13px/1.45 -apple-system, "Segoe UI", sans-serif; color: #0f1f17; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+section { width: 297mm; height: 167mm; padding: 14mm 17mm; position: relative; overflow: hidden; break-after: page; }
+section:last-of-type { break-after: auto; }
+.k { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #067a46; margin: 0 0 6px; }
+h2 { font-size: 29px; line-height: 1.15; letter-spacing: -.8px; margin: 0 0 16px; }
+h3 { font-size: 15px; margin: 0 0 5px; }
+p { margin: 0 0 8px; }
+.row { display: flex; gap: 12px; align-items: stretch; }
+.card { flex: 1; border: 1px solid #cfe3d8; background: #f6fbf8; padding: 13px 15px; }
+.card.bad { border-color: #f1c9c9; background: #fdf5f5; }
+.card.on { background: #067a46; border-color: #067a46; color: #fff; }
+.big { font-size: 27px; font-weight: 700; letter-spacing: -.5px; color: #067a46; margin: 0 0 4px; }
+.on .big { color: #fff; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #66756d; border-bottom: 2px solid #067a46; padding: 6px 9px; }
+td { border-bottom: 1px solid #dcebe3; padding: 7px 9px; vertical-align: top; }
+a { color: #067a46; }
+.note { color: #66756d; font-size: 11px; margin-top: 10px; }
+.num { font-size: 13px; font-weight: 700; color: #067a46; }
+.cover .num { position: absolute; right: 17mm; bottom: 7mm; color: #fff; }
+.nav { display: none; }
+@media screen {
+  html, body { height: 100%; overflow: hidden; }
+  body { background: #0b100e; }
+  section { display: none; position: absolute; left: 50%; top: 50%; background: #fff; }
+  section.show { display: flex; }
+  section.cover { background: #067a46; }
+  .nav { display: flex; position: fixed; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: #fff; color: #067a46; font-size: 24px; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.3); z-index: 2; }
+  .nav:disabled { opacity: .3; cursor: default; }
+  #prev { left: 12px; } #next { right: 12px; }
+}
+.foot { position: absolute; left: 17mm; right: 17mm; bottom: 7mm; display: flex; justify-content: space-between; font-size: 10px; color: #8a978f; }
+.cover { background: #067a46; color: #fff; padding-top: 34mm; }
+.cover img { width: 72px; height: 72px; border: 2px solid #fff; }
+.cover h1 { font-size: 66px; letter-spacing: -2.5px; margin: 14px 0 4px; line-height: 1; }
+.cover p { font-size: 21px; max-width: 200mm; }
+.cover a { color: #fff; }
+.arrow { align-self: center; color: #067a46; font-size: 22px; font-weight: 700; }
+ul { margin: 0; padding-left: 16px; } li { margin: 0 0 4px; }
+h2 { font-size: 36px; margin-bottom: 26px; }
+.card { padding: 20px 22px; border-radius: 10px; font-size: 17px; }
+.card h3 { font-size: 20px; }
+.tall .card { min-height: 52mm; }
+.icon { display: block; width: 46px; height: 46px; margin: 0 0 14px; }
+.big { font-size: 42px; }
+.punch { font-size: 22px; margin-top: 26px; }
+.punch b { color: #067a46; }
+.links { display: flex; gap: 12px; font-size: 16px; }
+.links a { border: 1px solid #067a46; border-radius: 30px; padding: 7px 16px; text-decoration: none; }
+.note { font-size: 12px; margin-top: 14px; }
+.cover p { font-size: 34px; line-height: 1.25; }
+.cover p.sub { font-size: 15px; margin-top: 22mm; }
+.cover .on-cardano { display: flex; align-items: center; gap: 14px; margin-top: 12mm; font-size: 22px; font-weight: 600; }
+.cover .on-cardano img { width: 190px; height: auto; border: 0; }
+.cover p.sub { margin-top: 10mm; }
+/* Every slide in the cover's style: green, white type, square white borders. */
+body { color: #fff; }
+section { background: #067a46; }
+.k, .big, .punch b, .note, .foot, .num, .arrow, a { color: #fff; }
+.k, .note, .foot { opacity: .85; }
+.foot { opacity: 1; }
+.card, .card.bad { background: transparent; border: 2px solid #fff; border-radius: 0; }
+.card.on { background: #045c34; border-color: #fff; color: #fff; }
+.icon { stroke: #fff; }
+.punch b { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+.links a { border: 2px solid #fff; border-radius: 0; }
+.nav { border-radius: 0 !important; background: #067a46 !important; color: #fff !important; border: 2px solid #fff !important; }
+/* The site header's look: dot grid and a dashed frame. */
+section.dots { background: radial-gradient(rgba(255,255,255,.14) 1px, transparent 1.3px) 0 0 / 8px 8px, #067a46; }
+section.dots::after { content: ""; position: absolute; inset: 5mm; border: 2px dashed rgba(255,255,255,.55); pointer-events: none; }
+section.dots .card { background: #067a46; }
+section.dots .card.on { background: #045c34; }
+.time { display: flex; list-style: none; margin: 0 0 22px; padding: 0; }
+.time li { flex: 1; position: relative; padding: 30px 14px 0 0; }
+.time li::before { content: ""; position: absolute; top: 8px; left: 0; right: 0; border-top: 2px dashed rgba(255,255,255,.6); }
+.time li:last-child::before { right: auto; width: 0; }
+.time i { position: absolute; top: 0; left: 0; width: 18px; height: 18px; border: 2px solid #fff; background: #067a46; }
+.time li.done i { background: #fff; }
+.time h3 { font-size: 22px; margin: 0 0 2px; }
+.time p { font-size: 16px; margin: 0; }
+.row .card h3 + p { margin: 0; }
+.ask { display: flex; align-items: center; gap: 10px; margin: 20px 0 12px; font-size: 16px; }
+.ask span { border: 2px solid #fff; padding: 5px 14px; }
+.by { font-size: 15px; margin: 0; }
+/* Use the whole slide: tighter margins, larger type, content centred. */
+section { flex-direction: column; justify-content: center; padding: 10mm 13mm 13mm; }
+@media print { section { display: flex; } }
+section.cover { align-items: flex-start; padding: 10mm 16mm; }
+section.cover img[src="logo.svg"] { width: 88px; height: 88px; }
+.cover h1 { font-size: 92px; }
+.cover p { font-size: 42px; max-width: none; }
+.cover p.sub { font-size: 18px; }
+.cover .on-cardano { font-size: 28px; }
+.cover .on-cardano img { width: 250px; }
+.k { font-size: 14px; }
+h2 { font-size: 44px; margin-bottom: 22px; }
+.card { font-size: 20px; padding: 18px 24px; }
+.card h3 { font-size: 25px; }
+.tall .card { min-height: 66mm; }
+.icon { width: 60px; height: 60px; }
+.big { font-size: 50px; line-height: 1.15; }
+.punch { font-size: 30px; }
+.links a, .links { font-size: 20px; }
+.note { font-size: 14px; }
+.time h3 { font-size: 28px; }
+.time p, .ask, .by { font-size: 20px; }
+.foot { left: 13mm; right: 13mm; bottom: 5mm; }
+.time { margin-bottom: 14px; }
+.ask { margin: 14px 0 8px; }
+section.dots::after { inset: 3mm; }
+@media screen {
+  body { background: #067a46; }
+  .nav { top: auto; bottom: 8px; transform: none; width: 36px; height: 36px; font-size: 19px; }
+  #prev { left: calc(50% - 42px); right: auto; } #next { left: calc(50% + 6px); right: auto; }
+}
+/* Last slide: plain, with room to breathe. */
+.last h2 { margin-bottom: 18mm; }
+.last .time { margin-bottom: 20mm; }
+.last .time li::before { border-top: 2px solid rgba(255,255,255,.6); }
+.last .time li:last-child::before { border: 0; }
+.last .time li { padding-top: 36px; }
+.last .time h3 { font-size: 32px; margin-bottom: 6px; }
+.last .time p { font-size: 22px; }
+.last .ask { margin: 0 0 7mm; }
+.last .by { font-size: 17px; opacity: .85; }
+@media print { section { transform: none !important; } .nav { display: none !important; } }
+</style>
+
+<section class="cover dots">
+<span class="num">1 / 7</span>
+<img src="logo.svg" alt="">
+<h1>Bounded</h1>
+<p>Give your AI agent a budget,<br>not your wallet.</p>
+<div class="on-cardano"><span>Built on</span><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjUwIDI1MS4xNyI+PGcgaWQ9IkxheWVyXzIiIGRhdGEtbmFtZT0iTGF5ZXIgMiI+PGcgaWQ9IkxheWVyXzEtMiIgZGF0YS1uYW1lPSJMYXllciAxIj48cGF0aCBkPSJNNzQuNDksMTI0LjY0QTE4LjM0LDE4LjM0LDAsMCwwLDkxLjczLDE0NGwxLDBhMTguMywxOC4zLDAsMSwwLTE4LjI5LTE5LjM1WiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik02LjI1LDEyMGE1LjkxLDUuOTEsMCwxLDAsNS41Nyw2LjI0QTUuOSw1LjksMCwwLDAsNi4yNSwxMjBaIiBmaWxsPSIjZmZmIi8+PHBhdGggZD0iTTczLjMzLDE4LjQzYTUuOTIsNS45MiwwLDEsMC04LTIuNjJBNS45Myw1LjkzLDAsMCwwLDczLjMzLDE4LjQzWiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik05MS45LDUwLjgxYTkuMTQsOS4xNCwwLDEsMC0xMi4yOC00LjA1QTkuMTQsOS4xNCwwLDAsMCw5MS45LDUwLjgxWiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0yOS40MSw3My4wOGE3LjUzLDcuNTMsMCwxLDAtMi4xNi0xMC40MkE3LjUzLDcuNTMsMCwwLDAsMjkuNDEsNzMuMDhaIiBmaWxsPSIjZmZmIi8+PHBhdGggZD0iTTQwLjU0LDExNi42N2E5LjE0LDkuMTQsMCwxLDAsOC42MSw5LjY1QTkuMTUsOS4xNSwwLDAsMCw0MC41NCwxMTYuNjdaIiBmaWxsPSIjZmZmIi8+PHBhdGggZD0iTTMwLjQxLDE3OC4xMmE3LjUzLDcuNTMsMCwxLDAsMTAuMTIsMy4zM0E3LjUzLDcuNTMsMCwwLDAsMzAuNDEsMTc4LjEyWiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik02NS45NCw5Ny43OGExMC43NiwxMC43NiwwLDEsMC0zLjEtMTQuOUExMC43NSwxMC43NSwwLDAsMCw2NS45NCw5Ny43OFoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTc4LjY2LDUwLjA5QTkuMTUsOS4xNSwwLDEsMCwxNzYsMzcuNDIsOS4xNCw5LjE0LDAsMCwwLDE3OC42Niw1MC4wOVoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTk3LjQyLDE3LjgxYTUuOTIsNS45MiwwLDEsMC0xLjcxLTguMTlBNS45Miw1LjkyLDAsMCwwLDE5Ny40MiwxNy44MVoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTgwLjEsMTA3LjIyQTE4LjMsMTguMywwLDEsMCwxNzgsMTQzLjc3Yy4zNSwwLC43MSwwLDEuMDYsMGExOC4zLDE4LjMsMCwwLDAsMTMuNjQtMzAuNDlBMTguMDgsMTguMDgsMCwwLDAsMTgwLjEsMTA3LjIyWiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik05Ny45MSw5Ni41MWExOC4yMywxOC4yMywwLDAsMCwxNi4zNiwxMC4wN0ExOC4zMSwxOC4zMSwwLDAsMCwxMzAuNjEsODAsMTguMjQsMTguMjQsMCwwLDAsMTE0LjI1LDcwLDE4LjMxLDE4LjMxLDAsMCwwLDk3LjkxLDk2LjUxWiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0yNDEuNDEsNzMuMDZhNy41Myw3LjUzLDAsMSwwLTEwLjEyLTMuMzRBNy41NCw3LjU0LDAsMCwwLDI0MS40MSw3My4wNloiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTk1LDc4Ljg5YTEwLjc2LDEwLjc2LDAsMSwwLDE0LjQ1LDQuNzdBMTAuNzUsMTAuNzUsMCwwLDAsMTk1LDc4Ljg5WiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0xMzUuMjIsMTUuMDVhNy41Myw3LjUzLDAsMSwwLTcuMDktNy45NEE3LjUzLDcuNTMsMCwwLDAsMTM1LjIyLDE1LjA1WiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0xMzUuMTQsNjIuNDRBMTAuNzYsMTAuNzYsMCwxLDAsMTI1LDUxLjA4LDEwLjc3LDEwLjc3LDAsMCwwLDEzNS4xNCw2Mi40NFoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNNzYuODQsMTcyLjI4YTEwLjc2LDEwLjc2LDAsMSwwLTE0LjQ1LTQuNzZBMTAuNzYsMTAuNzYsMCwwLDAsNzYuODQsMTcyLjI4WiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0xNDIuMDksNzguMTRhMTguMywxOC4zLDAsMSwwLDE1LjMzLTguMjdBMTguMzIsMTguMzIsMCwwLDAsMTQyLjA5LDc4LjE0WiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0xNzMuOTEsMTU0LjY3YTE4LjMsMTguMywwLDEsMC0xNi4zNCwyNi41NCwxOC41LDE4LjUsMCwwLDAsOC4yNC0yQTE4LjMxLDE4LjMxLDAsMCwwLDE3My45MSwxNTQuNjdaIiBmaWxsPSIjZmZmIi8+PHBhdGggZD0iTTIwNS44OSwxNTMuMzlhMTAuNzYsMTAuNzYsMCwxLDAsMy4wOSwxNC45QTEwLjc4LDEwLjc4LDAsMCwwLDIwNS44OSwxNTMuMzlaIiBmaWxsPSIjZmZmIi8+PHBhdGggZD0iTTI0MC45MywxMjUuOWE5LjE0LDkuMTQsMCwxLDAtOS42NSw4LjYxQTkuMTUsOS4xNSwwLDAsMCwyNDAuOTMsMTI1LjlaIiBmaWxsPSIjZmZmIi8+PHBhdGggZD0iTTI2Ni4yNSwxMTkuMzlhNS45Miw1LjkyLDAsMSwwLDUuNTcsNi4yNUE1LjkzLDUuOTMsMCwwLDAsMjY2LjI1LDExOS4zOVoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMjQyLjQxLDE3OC4wOWE3LjUzLDcuNTMsMCwxLDAsMi4xNywxMC40M0E3LjUzLDcuNTMsMCwwLDAsMjQyLjQxLDE3OC4wOVoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNNzQuNDEsMjMzLjM2YTUuOTIsNS45MiwwLDEsMCwxLjcsOC4yQTUuOTIsNS45MiwwLDAsMCw3NC40MSwyMzMuMzZaIiBmaWxsPSIjZmZmIi8+PHBhdGggZD0iTTE5OC40OSwyMzIuNzRhNS45Miw1LjkyLDAsMSwwLDcuOTUsMi42MkE1LjkxLDUuOTEsMCwwLDAsMTk4LjQ5LDIzMi43NFoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTI5LjczLDE3M2ExOC4zLDE4LjMsMCwxLDAtMTUuMzIsOC4yN0ExOC4yMSwxOC4yMSwwLDAsMCwxMjkuNzMsMTczWiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik05My4xNiwyMDEuMDlhOS4xNCw5LjE0LDAsMSwwLDIuNjQsMTIuNjZBOS4xNSw5LjE1LDAsMCwwLDkzLjE2LDIwMS4wOVoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTM1LjgzLDIzNi4xMmE3LjUzLDcuNTMsMCwxLDAsNy4wOSw3Ljk1QTcuNTMsNy41MywwLDAsMCwxMzUuODMsMjM2LjEyWiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0xMzUuOTEsMTg4Ljc0QTEwLjc2LDEwLjc2LDAsMSwwLDE0NiwyMDAuMDksMTAuNzUsMTAuNzUsMCwwLDAsMTM1LjkxLDE4OC43NFoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTc5LjkyLDIwMC4zNmE5LjE1LDkuMTUsMCwxLDAsMTIuMjksNEE5LjEzLDkuMTMsMCwwLDAsMTc5LjkyLDIwMC4zNloiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMzgxLjg2LDgyLjM1YzE3LjcyLDAsMzAuMTMsOS43NCwzMC4xMywyNy44Mkg0MzUuMmMwLTMxLjcyLTIzLjM5LTQ3LTUzLjY5LTQ3LTM3LjIyLDAtNTguODQsMjAuMjEtNTguODQsNjIuOTIsMCw0My43NywyMS42Miw2Mi45MSw1OC44NCw2Mi45MSwzMC42NiwwLDUzLjY5LTE0Ljg4LDUzLjY5LTQ2LjYxSDQxMi44N2MwLDE3LjcyLTEyLjIzLDI3LjQ3LTMxLDI3LjQ3LTI0LjY0LDAtMzYtMTMuNjUtMzYtNDJ2LTMuNTRDMzQ1Ljg5LDk2LjUyLDM1Ny40LDgyLjM1LDM4MS44Niw4Mi4zNVoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNNDk2LjU3LDY1LjMzLDQ0OS4yNSwxODYuOTFoMjMuNGw5Ljc0LTI2LjQxSDUzOEw1NDgsMTg2LjkxaDI0LjQ2TDUyNS4xMSw2NS4zM1ptLTcuMDksNzZMNTAxLjg5LDEwOGMyLjQ4LTYuNTUsNi45MS0yMC43Myw3LjgtMjMuMjFoLjg4Yy44OSwyLjQ4LDUuMzIsMTYuODMsNy44LDIzLjIxbDEyLjQsMzMuMzJaIiBmaWxsPSIjZmZmIi8+PHBhdGggZD0iTTY5OSwxMDIuMTljMC0yMi41LTEyLjk0LTM2Ljg2LTM5LjctMzYuODZINTk1LjE0VjE4Ni45MWgyMi42OXYtNDdoMzcuNzRsMjMsNDdoMjQuODFsLTI2LTUwLjUxQzY5MS43MywxMzAuNzMsNjk5LDExOC42OCw2OTksMTAyLjE5Wk02NTcuNTIsMTIwLjhINjE3LjgzVjg0LjY1aDM5LjY5YzEyLjIzLDAsMTguNjEsNi41NiwxOC42MSwxNy41NEM2NzYuMTMsMTEzLjcyLDY2OS4yMiwxMjAuOCw2NTcuNTIsMTIwLjhaIiBmaWxsPSIjZmZmIi8+PHBhdGggZD0iTTc3OC41OCw2NS4zM0g3MzBWMTg2LjkxaDQ4LjU2YzM2LjY4LDAsNTktMTkuMTQsNTktNjAuNzlTODE1LjI2LDY1LjMzLDc3OC41OCw2NS4zM1ptMzUuOCw2Mi41NmMtLjE4LDI2LjU5LTEyLjc2LDM5LjctMzUuOCwzOS43SDc1Mi43MVY4NC42NWgyNS44N2MyMywwLDM1LjgsMTMuMTIsMzUuOCwzOS43WiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik04OTcsNjUuMzMsODQ5LjY2LDE4Ni45MWgyMy4zOWw5Ljc1LTI2LjQxaDU1LjY1bDkuOTIsMjYuNDFoMjQuNDZMOTI1LjUxLDY1LjMzWm0tNy4wOSw3Nkw5MDIuMywxMDhjMi40OC02LjU1LDYuOTEtMjAuNzMsNy44LTIzLjIxSDkxMWMuODgsMi40OCw1LjMyLDE2LjgzLDcuOCwyMy4yMWwxMi40LDMzLjMyWiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0xMDc2LjU0LDEzNy42NGMwLDIuMy4zNSw4LjUuMzUsOS41N2wtLjg4LjM1Yy0uNTMtLjctNC4wOC02LjkxLTYtOS43NGwtNTIuODEtNzIuNDlIOTk1LjU1VjE4Ni45MWgyMS44VjExNC4wN2MwLTMtLjM2LTguODYtLjM2LTkuNzVsLjg5LS41M2MuNTMuNzEsMy4xOSw1Ljg1LDYsOS45M2w1My4xNyw3My4xOWgyMS4yNlY2NS4zM2gtMjEuNzl2NzIuMzFaIiBmaWxsPSIjZmZmIi8+PHBhdGggZD0iTTExODguNjgsNjMuMjFjLTM4LjEsMC02MS4xNCwyMC4yLTYxLjE0LDYyLjkxczIzLDYyLjkxLDYxLjE0LDYyLjkxLDYxLjMyLTIwLjIsNjEuMzItNjIuOTFTMTIyNi43OCw2My4yMSwxMTg4LjY4LDYzLjIxWm0zOC4xLDY0Ljg2YzAsMjcuODItMTMuMjksNDEuODItMzguMSw0MS44Mi0yNC42MywwLTM3LjkyLTE0LTM3LjkyLTQxLjgydi0zLjcyYzAtMjcuODMsMTMuNDctNDIsMzcuOTItNDIsMjQuNjQsMCwzOC4xLDE0LjE3LDM4LjEsNDJaIiBmaWxsPSIjZmZmIi8+PC9nPjwvZz48L3N2Zz4=" alt="Cardano"></div>
+<p class="sub">Spending limits for AI agents, enforced on Cardano · <a href="https://bounded-ada.vercel.app/">bounded-ada.vercel.app</a></p>
+</section>
+
+<section>
+<p class="k">The problem</p>
+<h2>An agent with a key can lose everything</h2>
+<div class="row tall">
+<div class="card bad"><svg class="icon" viewBox="0 0 48 48" fill="none" stroke="#c0392b" stroke-width="3" stroke-linejoin="miter" aria-hidden="true"><path d="M28 5v24a9 9 0 0 1-18 0v-4"/><path d="M5 30l5-7 6 6"/><circle cx="28" cy="7" r="2.5"/><path d="M34 14h9v9h-9z"/></svg><h3>Tricked</h3><p>A prompt makes it pay a stranger.</p></div>
+<div class="card bad"><svg class="icon" viewBox="0 0 48 48" fill="none" stroke="#c0392b" stroke-width="3" stroke-linejoin="miter" aria-hidden="true"><circle cx="15" cy="24" r="9"/><circle cx="15" cy="24" r="2.5"/><path d="M24 24h19M36 24v9M43 24v7"/></svg><h3>Leaked</h3><p>Someone copies the key.</p></div>
+<div class="card bad"><svg class="icon" viewBox="0 0 48 48" fill="none" stroke="#c0392b" stroke-width="3" stroke-linejoin="miter" aria-hidden="true"><path d="M10 22a14 14 0 0 1 25-7"/><path d="M37 6v11H26"/><path d="M38 26a14 14 0 0 1-25 7"/><path d="M11 42V31h11"/></svg><h3>Looping</h3><p>A bug pays again and again.</p></div>
+</div>
+<p class="punch">A wallet key has <b>no spending limit</b>.</p>
+<div class="foot"><span>Bounded</span><span class="num">2 / 7</span></div>
+</section>
+
+<section class="dots">
+<p class="k">The solution</p>
+<h2>A vault with rules the agent cannot break</h2>
+<div class="row tall">
+<div class="card"><svg class="icon" viewBox="0 0 48 48" fill="none" stroke="#067a46" stroke-width="3" stroke-linejoin="miter" aria-hidden="true"><rect x="17" y="7" width="14" height="14"/><path d="M8 42v-6a8 8 0 0 1 8-8h16a8 8 0 0 1 8 8v6z"/></svg><h3>Owner sets rules</h3><p>Daily cap, approved recipients, expiry, pause.</p></div>
+<div class="arrow">→</div>
+<div class="card"><svg class="icon" viewBox="0 0 48 48" fill="none" stroke="#067a46" stroke-width="3" stroke-linejoin="miter" aria-hidden="true"><rect x="9" y="15" width="30" height="24"/><path d="M24 15V7M20 7h8M9 26H4M39 26h5M18 32h12"/><rect x="16" y="21" width="4" height="4"/><rect x="28" y="21" width="4" height="4"/></svg><h3>Agent asks to pay</h3><p>One API call. It never holds the owner's key.</p></div>
+<div class="arrow">→</div>
+<div class="card on"><svg class="icon" viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="miter" aria-hidden="true"><rect x="9" y="21" width="30" height="21"/><path d="M15 21v-6a9 9 0 0 1 18 0v6"/><rect x="21" y="28" width="6" height="7"/></svg><h3>Chain decides</h3><p>Pays only if every rule passes.</p></div>
+</div>
+<p class="punch">Worst case: <b>one day's cap, to approved recipients</b>.</p>
+<div class="foot"><span>Bounded</span><span class="num">3 / 7</span></div>
+</section>
+
+<section>
+<p class="k">Working today</p>
+<h2>Running on the Cardano preprod testnet</h2>
+<div class="row">
+<div class="card"><p class="big">63</p><p>contract tests pass</p></div>
+<div class="card"><p class="big">4 / 4</p><p>live rule checks behaved correctly</p></div>
+<div class="card"><p class="big">1%</p><p>fee recorded and collected on chain</p></div>
+</div>
+<p class="punch">See it on chain:</p>
+<p class="links"><a href="https://preprod.cardanoscan.io/transaction/cd0e493a7b39c89785465b7135055c37b98dbaee142f1539cc9e6fb668f7c28d">Agent payment</a><a href="https://preprod.cardanoscan.io/transaction/fe9382ebdc0ea3c25f35e6d60abc87a89e5e8eaf7c0b23d5967ebec1522adba6">Stablecoin payment</a><a href="https://preprod.cardanoscan.io/transaction/ee07fc56e177cd294ed27a0b7e7405af26a30c49495ccd6fd72b06808d97aa83">Fee collected</a><a href="https://preprod.cardanoscan.io/transaction/1bb846fbb0744f1de94dc16bdb7a6e7f7f491ff8bd3b00123c57908ee75ee163">Pro purchase</a></p>
+<p class="note">Our own test transactions with test funds, not customer demand. The stablecoin is our test token.</p>
+<div class="foot"><span>Bounded</span><span class="num">4 / 7</span></div>
+</section>
+
+<section class="dots">
+<p class="k">Business model</p>
+<h2>We earn when agents spend</h2>
+<div class="row">
+<div class="card"><p class="big">1%</p><h3>Payment fee</h3><p>Built</p></div>
+<div class="card"><p class="big">5 ADA</p><h3>Merchant Pro, monthly</h3><p>Built</p></div>
+<div class="card"><p class="big">SaaS</p><h3>Team plan</h3><p>Planned</p></div>
+<div class="card"><p class="big">%</p><h3>Marketplace cut</h3><p>Planned</p></div>
+</div>
+<div class="row" style="margin-top:14px">
+<div class="card"><h3>Early: 350 ADA a month</h3><p>20 teams × 1,000 ADA × 1%, plus 30 Pro sellers</p></div>
+<div class="card on"><h3>Growth: 6,000 ADA a month</h3><p>200 teams × 2,500 ADA × 1%, plus 200 Pro sellers</p></div>
+</div>
+<p class="note">Examples built on assumptions, not forecasts.</p>
+<div class="foot"><span>Bounded</span><span class="num">5 / 7</span></div>
+</section>
+
+<section>
+<p class="k">Go to market</p>
+<h2>Three steps</h2>
+<div class="row tall">
+<div class="card"><p class="big">1</p><h3>Developers</h3><p>Open contract, one-command setup, agent plug-ins.</p></div>
+<div class="arrow">→</div>
+<div class="card"><p class="big">2</p><h3>API providers</h3><p>Sell to agents, paid per call.</p></div>
+<div class="arrow">→</div>
+<div class="card on"><p class="big">3</p><h3>Companies</h3><p>Paid team plan: policies, alerts, reports.</p></div>
+</div>
+<p class="punch">The contract is open. <b>We sell running it well.</b></p>
+<div class="foot"><span>Bounded</span><span class="num">6 / 7</span></div>
+</section>
+
+<section class="last">
+<p class="k">Next</p>
+<h2>From testnet to real money</h2>
+<ol class="time">
+<li class="done"><i></i><h3>Now</h3><p>Prototype<br>on preprod</p></li>
+<li><i></i><h3>Next</h3><p>Pilot<br>teams</p></li>
+<li><i></i><h3>Then</h3><p>Contract<br>audit</p></li>
+<li><i></i><h3>Goal</h3><p>Mainnet</p></li>
+</ol>
+<p class="ask"><b>Looking for</b><span>Audit support</span><span>Pilot teams</span><span>API providers</span></p>
+<p class="by">Not audited, no users yet · Built solo by <a href="https://github.com/ayushsingh82">@ayushsingh82</a></p>
+<div class="foot"><span>Bounded</span><span class="num">7 / 7</span></div>
+</section>
+<button class="nav" id="prev" aria-label="Previous slide">&#8592;</button>
+<button class="nav" id="next" aria-label="Next slide">&#8594;</button>
+<script>
+  const slides = [...document.querySelectorAll("section")];
+  const prev = document.getElementById("prev"), next = document.getElementById("next");
+  let i = 0;
+  // Scale the slide to fill the window.
+  const fit = () => {
+    const el = slides[i];
+    const k = Math.min(innerWidth / el.offsetWidth, innerHeight / el.offsetHeight);
+    el.style.transform = "translate(-50%, -50%) scale(" + k + ")";
+  };
+  const show = (n) => {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((el, j) => el.classList.toggle("show", j === i));
+    prev.disabled = i === 0;
+    next.disabled = i === slides.length - 1;
+    history.replaceState(null, "", "#" + (i + 1));
+    fit();
+  };
+  prev.onclick = () => show(i - 1);
+  next.onclick = () => show(i + 1);
+  addEventListener("keydown", (e) => {
+    if (["ArrowRight", "ArrowDown", "PageDown", " "].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); show(i - 1); }
+  });
+  addEventListener("resize", fit);
+  addEventListener("beforeprint", () => slides.forEach((el) => (el.style.transform = "")));
+  addEventListener("afterprint", fit);
+  show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>

@@ -265,7 +265,7 @@ just vault-create 50 10 7 allowlist.json <agent-key-hash>   # 50 ADA, 10 ADA/day
 just serve                                    # the public endpoint
 ```
 
-> The vault devnet integration test passed against a persistent devnet before the protocol fee was added and has not been re-run since. Start one with `just -f devnet/Justfile dev`; in the throwaway devnet used by `just test-integration` it can stall while waiting for a transaction.
+> `just test` passed on a fresh clone on 13 December 2026, including the devnet vault test. That test takes about 7 minutes, mostly waiting for the pause and unpause to apply, so keep the machine awake while it runs.
 
 ### Endpoint
 | Route | Auth | Purpose |

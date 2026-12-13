@@ -199,3 +199,14 @@ a.kpi:hover { border-color: var(--green); border-style: solid; transform: transl
   .content, .top { padding-left: 16px; padding-right: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Wallet picker on My vault */
+.wallets { display: flex; flex-wrap: wrap; gap: 10px; }
+.wallets button { display: flex; align-items: center; gap: 10px; min-width: 160px; padding: 10px 14px; background: #fff; border: 1px dashed #b9d3c5; color: var(--ink); font: 600 14px var(--sans); text-align: left; cursor: pointer; text-transform: capitalize; }
+.wallets button:hover { border-style: solid; border-color: var(--green); }
+.wallets button[aria-pressed="true"] { border: 1px solid var(--green); background: var(--green-50); }
+.wallets button:disabled { opacity: .55; cursor: default; }
+.wallets img, .wallets i { width: 28px; height: 28px; flex: none; object-fit: contain; }
+.wallets i { display: flex; align-items: center; justify-content: center; background: var(--green); color: #fff; font-style: normal; }
+.wallets small { display: block; font-weight: 400; font-size: 11.5px; color: var(--mute); }
+.wallets button[aria-pressed="true"] small { color: var(--green); }
