@@ -5,13 +5,16 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { useMyVaults } from "@/components/app/useMyVaults";
+import { useWalletBalance } from "@/components/app/useWalletBalance";
 import { Icon } from "@/components/Icon";
 import { ada, short } from "@/lib/format";
+import { TEST_TOKEN } from "@/lib/onchain/deployment";
 import { remainingToday, unitOf } from "@/lib/onchain/vault";
 import { listWallets, rememberOwner, type Cip30 } from "@/lib/wallet-owner";
 
 export default function SidebarWallet() {
   const { me, vaults, error: readError } = useMyVaults();
+  const balances = useWalletBalance(me);
   const [found, setFound] = useState<[string, Cip30][]>([]);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,6 +52,11 @@ export default function SidebarWallet() {
       {me ? (
         <>
           <p className="who">{icon(found.find(([id]) => id === me.id)?.[1])}<span>{me.name}<small>{short(me.owner, 6, 4)}</small></span></p>
+          <dl>
+            <dt>In your wallet</dt>
+            <dd>{balances ? `${ada(balances.lovelace)} ADA` : "…"}</dd>
+            <dd>{balances ? `${ada(balances.token)} ${TEST_TOKEN}` : "…"}</dd>
+          </dl>
           {readError ? <p className="hint">{readError}</p> : !vaults ? <p className="hint">Looking on chain…</p> : vaults.length === 0 ? (
             <p className="hint">No vault yet.</p>
           ) : (

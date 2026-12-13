@@ -6,14 +6,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useExplorer, useVault } from "@/components/app/VaultContext";
 import { ada, short, toLovelace } from "@/lib/format";
 import { PREPROD_SETTINGS, TEST_TOKEN } from "@/lib/onchain/deployment";
+import { TOKEN_NAME, testUnit } from "@/components/app/useWalletBalance";
 import { DAY_MS, remainingToday, unitOf, VaultContract, type VaultUtxo } from "@/lib/onchain/vault";
 import { listWallets, onOwnerChange, rememberedOwner, rememberOwner, type Cip30 } from "@/lib/wallet-owner";
 
 type Session = { contract: VaultContract; owner: string; wallet: string; api: any; provider: BlockfrostProvider; address: string };
 
-const TOKEN_NAME = Array.from(new TextEncoder().encode(TEST_TOKEN), (b) => b.toString(16).padStart(2, "0")).join("");
-/** The test token this wallet can mint: a one-signature policy, so the policy differs per wallet. */
-const testUnit = (address: string) => resolveScriptHash(ForgeScript.withOneSignature(address)) + TOKEN_NAME;
 const label = (unit: string, mine: string) => (!unit ? "ADA" : unit === mine ? TEST_TOKEN : short(unit, 8, 6));
 
 function WalletPicker({ found, active, disabled, pick }: { found: [string, Cip30][]; active?: string; disabled: boolean; pick: (id: string, w: Cip30) => void }) {
