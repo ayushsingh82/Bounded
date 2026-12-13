@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 
 import { CopyButton, ResetIn } from "@/components/app/Bits";
@@ -11,7 +12,19 @@ import { ada } from "@/lib/format";
 
 const SEGMENTS = 20;
 
+// Reads the chain with Mesh, so only in the browser.
+const YourVaults = dynamic(() => import("@/components/app/YourVaults"), { ssr: false });
+
 export default function Overview() {
+  return (
+    <>
+      <YourVaults />
+      <AppVault />
+    </>
+  );
+}
+
+function AppVault() {
   const { vault: v, allowlist, payments } = useVault();
   if (!v) return <div className="card empty">Loading the vault…</div>;
   if (!v.found) return <div className="card empty">No vault found for this agent. Create one with the owner CLI.</div>;

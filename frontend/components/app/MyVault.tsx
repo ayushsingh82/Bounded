@@ -1,26 +1,20 @@
 "use client";
 
 import { BlockfrostProvider, deserializeAddress, ForgeScript, mint, resolveScriptHash, TxBuilder, type BuiltTx } from "@meshsdk/core";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useExplorer, useVault } from "@/components/app/VaultContext";
 import { ada, short, toLovelace } from "@/lib/format";
 import { PREPROD_SETTINGS, TEST_TOKEN } from "@/lib/onchain/deployment";
 import { DAY_MS, remainingToday, unitOf, VaultContract, type VaultUtxo } from "@/lib/onchain/vault";
+import { listWallets, onOwnerChange, rememberedOwner, rememberOwner, type Cip30 } from "@/lib/wallet-owner";
 
-type Cip30 = { name: string; icon?: string; enable: () => Promise<any> };
 type Session = { contract: VaultContract; owner: string; wallet: string; api: any; provider: BlockfrostProvider; address: string };
 
 const TOKEN_NAME = Array.from(new TextEncoder().encode(TEST_TOKEN), (b) => b.toString(16).padStart(2, "0")).join("");
 /** The connected wallet's own test-token unit. */
 const testUnit = (address: string) => resolveScriptHash(ForgeScript.withOneSignature(address)) + TOKEN_NAME;
 const label = (unit: string, mine: string) => (!unit ? "ADA" : unit === mine ? TEST_TOKEN : short(unit, 8, 6));
-
-/** Installed CIP-30 wallets. Some extensions register twice, so one entry per name. */
-const wallets = (): [string, Cip30][] => {
-  const all = Object.entries((window as unknown as { cardano?: Record<string, Cip30> }).cardano ?? {}).filter(([, w]) => typeof w?.enable === "function" && w.name);
-  return all.filter(([, w], i) => all.findIndex(([, x]) => x.name === w.name) === i);
-};
 
 function WalletPicker({ found, active, disabled, pick }: { found: [string, Cip30][]; active?: string; disabled: boolean; pick: (id: string, w: Cip30) => void }) {
   return (
@@ -57,7 +51,7 @@ export default function MyVault() {
 
   // Extensions inject themselves a moment after the page loads.
   useEffect(() => {
-    const timers = [600, 2500].map((ms) => setTimeout(() => setFound(wallets()), ms));
+    const timers = [600, 2500].map((ms) => setTimeout(() => setFound(listWallets()), ms));
     return () => timers.forEach(clearTimeout);
   }, []);
 
@@ -79,12 +73,28 @@ export default function MyVault() {
       const s = { contract: new VaultContract({ provider, network: "preprod", wallet: api, settings: PREPROD_SETTINGS }), owner, wallet: id, api, provider, address: changeAddress };
       setVaults(undefined);
       setSession(s);
+      rememberOwner({ id, owner, name: w.name });
       await refresh(s);
       setStatus({});
     } catch (e) {
       setStatus({ error: say(e) });
     }
   };
+
+  // Follow the sidebar: connect the wallet chosen there, or drop the session on disconnect.
+  const connected = useRef("");
+  connected.current = session?.wallet ?? "";
+  useEffect(() => {
+    const follow = () => {
+      const chosen = rememberedOwner();
+      if (!chosen) { setSession(undefined); return; }
+      const w = found.find(([id]) => id === chosen.id);
+      if (w && connected.current !== chosen.id) { connected.current = chosen.id; connect(...w); }
+    };
+    follow();
+    return onOwnerChange(follow);
+    // connect is recreated on every render; the wallet list is what matters here.
+  }, [found]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = async (label: string, build: (s: Session) => Promise<BuiltTx>) => {
     if (!session) return;
