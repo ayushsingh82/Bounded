@@ -12,7 +12,7 @@ import { listWallets, onOwnerChange, rememberedOwner, rememberOwner, type Cip30 
 type Session = { contract: VaultContract; owner: string; wallet: string; api: any; provider: BlockfrostProvider; address: string };
 
 const TOKEN_NAME = Array.from(new TextEncoder().encode(TEST_TOKEN), (b) => b.toString(16).padStart(2, "0")).join("");
-/** The connected wallet's own test-token unit. */
+/** The test token this wallet can mint: a one-signature policy, so the policy differs per wallet. */
 const testUnit = (address: string) => resolveScriptHash(ForgeScript.withOneSignature(address)) + TOKEN_NAME;
 const label = (unit: string, mine: string) => (!unit ? "ADA" : unit === mine ? TEST_TOKEN : short(unit, 8, 6));
 
@@ -96,7 +96,7 @@ export default function MyVault() {
     // connect is recreated on every render; the wallet list is what matters here.
   }, [found]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const send = async (label: string, build: (s: Session) => Promise<BuiltTx>, changesVaults = true) => {
+  const send = async (label: string, build: (s: Session) => Promise<BuiltTx>, arrived?: (s: Session, txHash: string) => Promise<boolean>) => {
     if (!session) return;
     setStatus({ busy: `${label}: check your wallet to sign…` });
     try {
@@ -104,12 +104,12 @@ export default function MyVault() {
       await built.sign();
       await built.submit();
       setStatus({ tx: built.txHash, busy: "Sent. Waiting for the chain, about a minute…" });
-      // Poll until the vault list changes; a mint changes none, so just wait for it to confirm.
+      // Poll until the vault list changes; a mint changes none, so it says itself when it has arrived.
       const before = JSON.stringify(vaults?.map((v) => v.utxo.input));
       for (let i = 0; i < 30; i++) {
         await new Promise((r) => setTimeout(r, 6000));
-        if (!changesVaults) {
-          if ((await session.provider.fetchUTxOs(built.txHash).catch(() => [])).length > 0) break;
+        if (arrived) {
+          if (await arrived(session, built.txHash).catch(() => false)) break;
           continue;
         }
         const next = await session.contract.findVaults({ owner: session.owner });
@@ -144,8 +144,14 @@ export default function MyVault() {
       const lovelace = toLovelace(form.ada);
       if (!lovelace || lovelace < (token ? 1n : 2_000_000n)) throw new Error(token ? "Enter how much tUSD to lock." : "Lock at least 2 ADA.");
       if (vaults?.some((v) => v.datum.agent === r.agentKeyHash && unitOf(v.datum) === r.unit)) throw new Error("You already have this kind of vault for this agent. Change or withdraw it instead.");
+      if (token) {
+        const have = (await walletUtxos(session!)).reduce((n, u) => n + (u.value[r.unit] ?? 0n), 0n);
+        if (have < lovelace) throw new Error(`Your wallet shows ${ada(have)} tUSD. If you just minted, give it a minute to sync, then try again.`);
+      }
       await send("Create vault", (s) => s.contract.create(r, lovelace));
     });
+
+  const walletUtxos = async (s: Session) => (await new TxBuilder({ network: "preprod", provider: s.provider }).readPayer(s.api)).utxos;
 
   const mintTest = () =>
     send("Mint 1,000 test tUSD", (s) =>
@@ -153,7 +159,8 @@ export default function MyVault() {
         [mint.native({ script: ForgeScript.withOneSignature(s.address), assets: { [TOKEN_NAME]: 1_000_000_000n } })],
         { payer: s.api },
       ),
-      false,
+      // The wallet syncs after the chain, and the next transaction spends what the wallet reports.
+      async (s, txHash) => (await walletUtxos(s)).some((u) => u.txHash === txHash),
     );
 
   if (!session) {
